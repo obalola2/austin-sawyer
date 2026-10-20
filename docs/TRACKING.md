@@ -105,6 +105,11 @@ attribution payload merged in.
    same `event_id`, hashed email / phone / `external_id` (= `lead_id`), `fbp`,
    `fbc`, UA. Meta merges the pair on `(Lead, event_id)`.
 
+GA4 receives every event under its Meta name **and**, for the two that have a
+standard counterpart, a twin with the GA4 standard name so built-in reports
+populate: `PageView` also sends `page_view`, and `ViewContent` also sends `view_item`.
+Same payload and `event_id` on both.
+
 Set the Meta **AEM** priority on the dataset: Lead › vsl_watch_50 › vsl_play ›
 ViewContent › PageView (adjust once traffic runs).
 

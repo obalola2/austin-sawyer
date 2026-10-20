@@ -17,6 +17,17 @@ declare global {
 
 export { DEBUG };
 
+/**
+ * GA4 standard twins. The Meta-named event is still sent to GA4 verbatim (so
+ * reports match Events Manager and raph-lp / julia-lp); these aliases ALSO fire
+ * so GA4's built-in reports (Views, Items) are populated. Same payload,
+ * same event_id. Only the two names below have a standard GA4 counterpart.
+ */
+const GA4_STANDARD_ALIAS: Record<string, string> = {
+  PageView: "page_view",
+  ViewContent: "view_item",
+};
+
 export function eventId(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
     return crypto.randomUUID();
@@ -51,6 +62,8 @@ export function track(
 
   if (typeof window.gtag === "function") {
     window.gtag("event", name, payload);
+    const alias = GA4_STANDARD_ALIAS[name];
+    if (alias) window.gtag("event", alias, payload);
   }
 
   // TikTok, scaffolded OFF. Only reached when lib/pixels.ts booted ttq.
