@@ -24,7 +24,7 @@ export default function ApplyButton({ source }: { source: CtaSource }) {
   return (
     <div className="flex flex-col items-center gap-3">
       <button ref={ref} type="button" onClick={onClick} className="btn-primary">
-        Apply to work with Sawyer
+        Apply now
       </button>
       <p className="text-sm text-faint">Takes about 2 minutes. Every application gets reviewed.</p>
     </div>

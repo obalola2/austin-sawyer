@@ -23,8 +23,8 @@ export default function Page() {
             </h1>
 
             <p className="mt-5 max-w-[46ch] text-center text-[1.0625rem] leading-relaxed text-muted sm:text-lg">
-              Sawyer trades about 2 hours a day with an algorithm that takes the emotion out of
-              every decision. Watch how it works, then apply to work with him 1-on-1.
+              I trade about 2 hours a day with an algorithm that takes the emotion out of every
+              decision. Watch how it works, then apply to work with me 1-on-1.
             </p>
           </div>
 
