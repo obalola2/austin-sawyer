@@ -29,7 +29,7 @@ export default function ApplyButton({ source }: { source: CtaSource }) {
           →
         </span>
       </button>
-      <p className="text-sm text-faint">Free training first · every application is reviewed</p>
+      <p className="text-sm text-faint">Takes 2 minutes · every application is reviewed</p>
     </div>
   );
 }
