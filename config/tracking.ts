@@ -55,7 +55,6 @@ export const EVENTS = {
   ctaClick: "cta_click",
   applicationStart: "application_start",
   lead: "Lead",
-  completeRegistration: "CompleteRegistration",
 } as const;
 
 export const META_STANDARD_EVENTS: ReadonlySet<string> = new Set([
@@ -99,7 +98,3 @@ export type HiddenField = (typeof HIDDEN_FIELDS)[number];
 
 /** Closed union: a typo here would open an unwatched bucket in reporting. */
 export type CtaSource = "hero";
-
-/* ── routes ──────────────────────────────────────────────────────────────── */
-
-export const THANK_YOU_PATH = "/thank-you";

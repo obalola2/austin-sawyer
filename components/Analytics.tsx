@@ -2,7 +2,7 @@
 
 // Landing-page tracking profile: PageView + ViewContent (VSL frame 50%
 // visible). Play/watch marks come from VideoPlayer; cta_click from
-// ApplyButton; Lead + CompleteRegistration from ThankYouTracking.
+// ApplyButton; Lead from the Typeform popup onSubmit (lib/typeform.ts).
 //
 // Importing lib/attribution first runs the module-scope capture (and writes
 // _fbc) before initPixels() can init the pixel.

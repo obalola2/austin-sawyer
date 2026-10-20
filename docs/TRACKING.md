@@ -3,8 +3,9 @@
 One page (`/`), one CTA, one form. Same spine as julia-lp / raph-lp:
 attribution captured at module scope → `track()` fans out to Meta pixel + GA4 +
 dataLayer with a shared `event_id` → Typeform popup carries attribution as
-hidden fields → signed webhook relays a server-side **Lead** via CAPI with the
-same `event_id` → Meta dedupes browser + server on `(event_name, event_id)`.
+hidden fields → browser **Lead** fires from the popup `onSubmit` → signed webhook
+relays the server-side **Lead** via CAPI with the same `event_id` → Meta dedupes
+browser + server on `(event_name, event_id)`.
 
 Config lives in `config/tracking.ts`. Nothing else reads env for tracking.
 
@@ -72,27 +73,30 @@ into CAPI `fn` / `ln` for better match quality.
 | `vsl_watch_25/50/75/100` | `/` | custom | ✓ | `timeupdate` ratio; 100 at ≥95% or `ended` |
 | `cta_click` | `/` | custom | ✓ | `cta_source: hero` |
 | `application_start` | `/` | custom | ✓ | Typeform popup `onReady` |
-| **`Lead`** | `/thank-you` | standard | ✓ | browser half; `event_id` = hidden field |
-| **`Lead`** (server) | webhook → CAPI | standard | — | same `event_id` → deduped |
-| `CompleteRegistration` | `/thank-you` | standard | ✓ | `event_id` = `<lead event_id>-cr` |
+| **`Lead`** | `/` popup `onSubmit` | standard | ✓ | browser half, immediate; `event_id` = hidden field |
+| **`Lead`** (server) | webhook → CAPI | standard | — | **source of truth**; same `event_id` → deduped |
 
 Every browser event also lands in `window.dataLayer` with the full
 attribution payload merged in.
 
-### How Lead reaches /thank-you without double-firing
+### Lead — identical to julia-lp / raph-lp
 
 1. CTA click → `openApplication()` mints **one** `event_id` per page load and
-   builds the popup with hidden fields. Reopening reuses the instance.
-2. Typeform `onSubmit` → `stashPendingLead()` writes `{eventId, leadId,
-   ctaSource, responseId}` to `sessionStorage` and redirects to `/thank-you`.
-3. `ThankYouTracking` consumes (reads + deletes) the handoff and fires `Lead`
-   with that `eventId`, then `CompleteRegistration`. Refresh or direct visit →
-   `PageView` only.
-4. Typeform webhook → CAPI `Lead` with the same `event_id`, hashed email /
-   phone / `external_id` (= `lead_id`), `fbp`, `fbc`, UA.
+   builds the popup with it in the hidden fields. Reopening reuses the
+   instance; the id is never re-minted.
+2. Typeform `onSubmit` → browser `Lead` fires immediately, client-side, with
+   that `event_id` (`once()`, so a double callback cannot double-fire). No
+   redirect follows, so nothing can cancel the beacon.
+3. Typeform's **native ending screen** shows "Application received — our team
+   will reach out shortly." Set that copy in the Typeform ending. The visitor
+   closes the popup. `/thank-you` is a static fallback that mounts no analytics
+   and fires nothing; nothing links or redirects to it.
+4. Typeform webhook → CAPI `Lead` (server-side, the source of truth) with the
+   same `event_id`, hashed email / phone / `external_id` (= `lead_id`), `fbp`,
+   `fbc`, UA. Meta merges the pair on `(Lead, event_id)`.
 
-Set the Meta **AEM** priority on the dataset: Lead › CompleteRegistration ›
-vsl_watch_50 › vsl_play › ViewContent › PageView (adjust once traffic runs).
+Set the Meta **AEM** priority on the dataset: Lead › vsl_watch_50 › vsl_play ›
+ViewContent › PageView (adjust once traffic runs).
 
 ## 5. Local check
 

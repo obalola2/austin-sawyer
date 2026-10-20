@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import ComplianceBar from "@/components/ComplianceBar";
 import Footer from "@/components/Footer";
-import ThankYouTracking from "@/components/ThankYouTracking";
 import Wordmark from "@/components/Wordmark";
 
-// Lead + CompleteRegistration fire here via ThankYouTracking, only when a
-// submission handoff is present. Guessable URL → never indexed.
+// STATIC FALLBACK ONLY. Nothing redirects here: the Typeform popup shows its
+// native ending screen and the browser Lead fires from onSubmit
+// (lib/typeform.ts). This page mounts NO analytics and fires NOTHING — it
+// exists in case a Typeform ending is ever pointed at it. Never indexed.
 export const metadata: Metadata = {
   title: "Application received | QuantFarming",
   robots: { index: false, follow: false },
@@ -14,7 +15,6 @@ export const metadata: Metadata = {
 export default function ThankYouPage() {
   return (
     <>
-      <ThankYouTracking />
       <ComplianceBar />
       <main className="relative flex-1 overflow-hidden">
         <div className="hero-glow" aria-hidden="true" />

@@ -16,7 +16,7 @@ Env vars are set in the Vercel project (`vercel env add <KEY> production`).
 
 - `app/page.tsx` — the page, in order: compliance bar · wordmark · headline ·
   subhead · VSL · CTA · trust line · footer
-- `app/thank-you` — fires Lead + CompleteRegistration (see docs/TRACKING.md §4)
+- `app/thank-you` — static fallback only; fires nothing. Lead fires from the popup onSubmit (docs/TRACKING.md §4)
 - `app/terms`, `app/privacy` — Algo Trades LLC, noindex
 - `app/api/webhooks/typeform` — signed Typeform webhook → Meta CAPI Lead
 - `config/tracking.ts` — every event name, hidden field, vendor id

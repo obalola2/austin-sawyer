@@ -133,7 +133,7 @@ export function initPixels(): void {
 
 /**
  * Google Ads conversion for the Lead. SCAFFOLDED — a no-op until the vendor is
- * enabled. Called from the thank-you tracking alongside the Meta Lead.
+ * enabled. Called from the Typeform onSubmit alongside the Meta Lead.
  */
 export function googleAdsLeadConversion(transactionId: string): void {
   const { enabled, id, leadLabel } = VENDORS.googleAds;

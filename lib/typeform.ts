@@ -4,9 +4,13 @@
 // with EXACTLY those names (Typeform silently drops unrecognised ones).
 //
 // THE EVENT ID IS MINTED ONCE PER PAGE LOAD. It goes into the `event_id`
-// hidden field (→ webhook → CAPI Lead) AND into the browser Lead fired on
-// /thank-you. Meta merges browser + server only when event_name AND event_id
-// match, so the popup is built once and reopened — never rebuilt with a new id.
+// hidden field (→ webhook → CAPI Lead, the source of truth) AND into the
+// browser Lead fired from onSubmit below. Meta merges browser + server only
+// when event_name AND event_id match, so the popup is built once and reopened
+// — never rebuilt with a new id.
+//
+// There is NO redirect. Typeform's native ending screen carries the
+// "Application received" message; the visitor closes the popup themselves.
 
 import { createPopup } from "@typeform/embed";
 import "@typeform/embed/build/css/popup.css";
@@ -14,13 +18,12 @@ import {
   DEBUG,
   EVENTS,
   HIDDEN_FIELDS,
-  THANK_YOU_PATH,
   VENDORS,
   type CtaSource,
   type HiddenField,
 } from "@/config/tracking";
 import { getAttribution } from "./attribution";
-import { stashPendingLead } from "./handoff";
+import { googleAdsLeadConversion } from "./pixels";
 import { eventId, once } from "./track";
 
 type Popup = ReturnType<typeof createPopup>;
@@ -85,16 +88,19 @@ export function openApplication(ctaSource: CtaSource): void {
         once(EVENTS.applicationStart, { cta_source: ctaSource });
       },
       onSubmit: ({ responseId }) => {
-        // Hand the shared id to /thank-you, where Lead + CompleteRegistration
-        // fire. The redirect cannot cancel a beacon that has not been sent yet.
-        stashPendingLead({
-          eventId: applicationEventId!,
-          leadId: hidden.lead_id,
-          ctaSource,
-          responseId: responseId ?? "",
-          at: Date.now(),
-        });
-        window.location.assign(THANK_YOU_PATH);
+        // Browser half of the deduplicated Lead — SAME id as the hidden field
+        // the webhook will send to CAPI. Immediate, client-side, no navigation
+        // follows, so nothing can cancel the beacon.
+        once(
+          EVENTS.lead,
+          { cta_source: ctaSource, response_id: responseId ?? "" },
+          { eventId: applicationEventId! }
+        );
+        googleAdsLeadConversion(applicationEventId!); // no-op while Google Ads is OFF
+        if (DEBUG) {
+           
+          console.log("[typeform] Lead fired with hidden-field event_id", applicationEventId);
+        }
       },
     });
   } catch (err) {
