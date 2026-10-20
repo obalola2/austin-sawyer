@@ -95,12 +95,12 @@ attribution payload merged in.
    builds the popup with it in the hidden fields. Reopening reuses the
    instance; the id is never re-minted.
 2. Typeform `onSubmit` → browser `Lead` fires immediately, client-side, with
-   that `event_id` (`once()`, so a double callback cannot double-fire). No
-   redirect follows, so nothing can cancel the beacon.
-3. Typeform's **native ending screen** shows "Application received. Our team
-   will reach out shortly." Set that copy in the Typeform ending. The visitor
-   closes the popup. `/thank-you` is a static fallback that mounts no analytics
-   and fires nothing; nothing links or redirects to it.
+   that `event_id` (`once()`, so a double callback cannot double-fire).
+3. ~800ms later (so the pixel beacon is on the wire) the same handler closes
+   the popup and sends the top window to `/thank-you`. **UX only**: that page
+   mounts no analytics and fires nothing, and no tracking depends on reaching
+   it. Do NOT enable Typeform's "redirect on completion" setting; the redirect
+   lives in code so the Lead always goes first.
 4. Typeform webhook → CAPI `Lead` (server-side, the source of truth) with the
    same `event_id`, hashed email / phone / `external_id` (= `lead_id`), `fbp`,
    `fbc`, UA. Meta merges the pair on `(Lead, event_id)`.

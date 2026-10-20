@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import Footer from "@/components/Footer";
 import Wordmark from "@/components/Wordmark";
 
-// STATIC FALLBACK ONLY. Nothing redirects here: the Typeform popup shows its
-// native ending screen and the browser Lead fires from onSubmit
-// (lib/typeform.ts). This page mounts NO analytics and fires NOTHING, it
-// exists in case a Typeform ending is ever pointed at it. Never indexed.
+// UX CONFIRMATION ONLY. The Typeform popup's onSubmit (lib/typeform.ts) fires
+// the browser Lead, then closes the popup and redirects the top window here.
+// This page mounts NO analytics and fires NOTHING; tracking never depends on
+// the visitor reaching it. Never indexed.
 export const metadata: Metadata = {
   title: "Application received | QuantFarming",
   robots: { index: false, follow: false },

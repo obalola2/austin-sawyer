@@ -9,8 +9,11 @@
 // when event_name AND event_id match, so the popup is built once and reopened
 // and never rebuilt with a new id.
 //
-// There is NO redirect. Typeform's native ending screen carries the
-// "Application received" message; the visitor closes the popup themselves.
+// After the Lead is dispatched, onSubmit closes the popup and sends the top
+// window to THANK_YOU_PATH. That redirect is UX ONLY: /thank-you mounts no
+// analytics and fires nothing, and no tracking depends on reaching it. Do NOT
+// use Typeform's "redirect on completion" setting; the redirect lives here so
+// the Lead is guaranteed to go first.
 
 import { createPopup } from "@typeform/embed";
 import "@typeform/embed/build/css/popup.css";
@@ -27,6 +30,34 @@ import { googleAdsLeadConversion } from "./pixels";
 import { eventId, once } from "./track";
 
 type Popup = ReturnType<typeof createPopup>;
+
+/**
+ * Where a submitted application lands, and how long we wait before sending it
+ * there. Same numbers as raph-lp / julia-lp.
+ *
+ * `fbq('track', 'Lead', …)` dispatches a beacon and returns immediately;
+ * navigating in the same tick can cancel that request before it leaves the
+ * browser, leaving only the server twin from the webhook. ~800ms is long enough
+ * for the pixel and GA4 requests to be on the wire, short enough that the
+ * visitor reads it as the form closing into a confirmation.
+ *
+ * ORDER IS NON-NEGOTIABLE: once(Lead) first, close + navigate second. Never
+ * shorten the delay to zero, and never move the redirect into onClose: a
+ * closed popup is not a submission.
+ */
+const THANK_YOU_PATH = "/thank-you";
+const CONFIRMATION_DELAY_MS = 800;
+
+function goToConfirmation(): void {
+  if (typeof window === "undefined") return;
+  window.setTimeout(() => {
+    popupInstance?.close();
+    // Full navigation on purpose (same as raph-lp): it tears the Typeform
+    // overlay down with the page, and this module has no router instance.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign(THANK_YOU_PATH);
+  }, CONFIRMATION_DELAY_MS);
+}
 
 let popupInstance: Popup | null = null;
 let applicationEventId: string | null = null;
@@ -90,8 +121,8 @@ export function openApplication(ctaSource: CtaSource): void {
       },
       onSubmit: ({ responseId }) => {
         // Browser half of the deduplicated Lead, SAME id as the hidden field
-        // the webhook will send to CAPI. Immediate, client-side, no navigation
-        // follows, so nothing can cancel the beacon.
+        // the webhook will send to CAPI. Immediate, client-side. The redirect
+        // below is deferred so nothing can cancel the beacon.
         once(
           EVENTS.lead,
           { cta_source: ctaSource, response_id: responseId ?? "" },
@@ -102,6 +133,8 @@ export function openApplication(ctaSource: CtaSource): void {
            
           console.log("[typeform] Lead fired with hidden-field event_id", applicationEventId);
         }
+        // Only after the Lead has been dispatched. See CONFIRMATION_DELAY_MS.
+        goToConfirmation();
       },
     });
   } catch (err) {
