@@ -5,7 +5,7 @@ import Wordmark from "@/components/Wordmark";
 
 // STATIC FALLBACK ONLY. Nothing redirects here: the Typeform popup shows its
 // native ending screen and the browser Lead fires from onSubmit
-// (lib/typeform.ts). This page mounts NO analytics and fires NOTHING — it
+// (lib/typeform.ts). This page mounts NO analytics and fires NOTHING, it
 // exists in case a Typeform ending is ever pointed at it. Never indexed.
 export const metadata: Metadata = {
   title: "Application received | QuantFarming",
@@ -29,10 +29,10 @@ export default function ThankYouPage() {
             </svg>
           </div>
           <h1 className="font-display mt-6 max-w-[20ch] text-[2rem] font-bold leading-[1.1] tracking-[-0.02em] text-text sm:text-[2.5rem]">
-            Application received — our team will reach out shortly.
+            Application received. Our team will reach out shortly.
           </h1>
           <p className="mt-5 max-w-[44ch] text-muted">
-            Every application is reviewed individually. Keep an eye on your inbox and your phone — the
+            Every application is reviewed individually. Keep an eye on your inbox and your phone. The
             call may come from a number you don&rsquo;t recognize.
           </p>
         </section>

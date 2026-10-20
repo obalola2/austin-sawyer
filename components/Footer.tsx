@@ -17,13 +17,9 @@ export default function Footer() {
           </Link>
         </nav>
         <p className="mt-6 text-[12px] leading-relaxed text-faint">
-          © 2026 {LEGAL_ENTITY}. All content on this site is for general
-          educational and informational purposes only and is not financial, investment, legal, or
-          tax advice, nor a recommendation or solicitation to buy or sell any security. Trading
-          involves substantial risk of loss and is not suitable for everyone. Past performance does
-          not guarantee future results. Any examples, testimonials, or figures are individual
-          experiences and are not typical or promised — you may make less, nothing, or lose money.
-          {" "}{LEGAL_ENTITY} is not a registered financial advisor.
+          {LEGAL_ENTITY}. Educational content only. Not financial advice, and not a
+          recommendation to buy or sell any security. Trading involves substantial risk of loss.
+          Past performance does not guarantee future results. Results are not typical.
         </p>
       </div>
     </footer>

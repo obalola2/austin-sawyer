@@ -1,7 +1,7 @@
 "use client";
 
 // The ONLY element that opens the application form.
-// Stamps data-cta-ready after hydration as proof the client code ran — a
+// Stamps data-cta-ready after hydration as proof the client code ran, since a
 // dead CTA renders identically to a live one.
 
 import { useEffect, useRef } from "react";
@@ -24,12 +24,9 @@ export default function ApplyButton({ source }: { source: CtaSource }) {
   return (
     <div className="flex flex-col items-center gap-3">
       <button ref={ref} type="button" onClick={onClick} className="btn-primary">
-        Apply to work with us
-        <span aria-hidden="true" className="ml-2 inline-block transition-transform duration-200 group-hover:translate-x-0.5">
-          →
-        </span>
+        Apply to work with Sawyer
       </button>
-      <p className="text-sm text-faint">Takes 2 minutes · every application is reviewed</p>
+      <p className="text-sm text-faint">Takes about 2 minutes. Every application gets reviewed.</p>
     </div>
   );
 }

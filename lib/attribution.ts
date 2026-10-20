@@ -1,4 +1,4 @@
-// Attribution capture — runs at module scope on first client load.
+// Attribution capture. Runs at module scope on first client load.
 // Captures utm_*, fbclid, gclid, ttclid, fbp, fbc, landing_path, referrer,
 // persists them to localStorage + a first-party cookie, then hands them to
 // Typeform as hidden fields and back out through the webhook to Meta CAPI.
@@ -21,7 +21,7 @@ export type Attribution = {
   landing_path: string;
   referrer: string;
   first_seen: string;
-  /** When the current fbclid was first seen — keeps a rebuilt _fbc stable. */
+  /** When the current fbclid was first seen. Keeps a rebuilt _fbc stable. */
   fbclid_at: number;
 };
 
@@ -65,7 +65,7 @@ function writeCookie(name: string, value: string, days: number, raw = false) {
   document.cookie = `${name}=${v}; expires=${d}; path=/; SameSite=Lax${secure}`;
 }
 
-/** Only known keys survive a read — stale or foreign junk in storage is dropped. */
+/** Only known keys survive a read. Stale or foreign junk in storage is dropped. */
 function pick(raw: unknown): Attribution {
   const out = { ...EMPTY } as Record<string, unknown>;
   if (raw && typeof raw === "object") {
@@ -83,13 +83,13 @@ function readStored(): Attribution {
     const ls = window.localStorage.getItem(STORE_KEY);
     if (ls) return pick(JSON.parse(ls));
   } catch {
-    /* localStorage unavailable — fall through to cookie */
+    /* localStorage unavailable, fall through to cookie */
   }
   try {
     const ck = readCookie(COOKIE_KEY);
     if (ck) return pick(JSON.parse(ck));
   } catch {
-    /* corrupt cookie — start fresh */
+    /* corrupt cookie, start fresh */
   }
   return { ...EMPTY };
 }

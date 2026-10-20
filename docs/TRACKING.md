@@ -1,4 +1,4 @@
-# Tracking — Sawyer / QuantFarming VSL
+# Tracking: Sawyer / QuantFarming VSL
 
 One page (`/`), one CTA, one form. Same spine as julia-lp / raph-lp:
 attribution captured at module scope → `track()` fans out to Meta pixel + GA4 +
@@ -22,8 +22,8 @@ Config lives in `config/tracking.ts`. Nothing else reads env for tracking.
 | `NEXT_PUBLIC_VIDALYTICS_ID` | embed snippet `vidalytics_embed_{ID}` | public |
 | `NEXT_PUBLIC_VIDALYTICS_ACCOUNT_ID` | embed snippet `/embeds/{ACCOUNT}/{ID}/` | public |
 | `NEXT_PUBLIC_SITE_URL` | `https://apply.quantfarmingteam.io` | public + server |
-| `NEXT_PUBLIC_TIKTOK_PIXEL_ID` | TikTok Events Manager — **OFF** | public |
-| `NEXT_PUBLIC_GOOGLE_ADS_ID` / `_LEAD_LABEL` | Google Ads conversion — **OFF** | public |
+| `NEXT_PUBLIC_TIKTOK_PIXEL_ID` | TikTok Events Manager, **OFF** | public |
+| `NEXT_PUBLIC_GOOGLE_ADS_ID` / `_LEAD_LABEL` | Google Ads conversion, **OFF** | public |
 | `NEXT_PUBLIC_TRACK_DEBUG` | `true` locally only | public |
 
 TikTok and Google Ads are scaffolded in `lib/pixels.ts` behind
@@ -55,7 +55,7 @@ landing_path  referrer
 ```
 
 Typeform silently drops hidden fields that don't exist on the form.
-`event_id` is the dedup key — without it every Lead counts twice.
+`event_id` is the dedup key. Without it every Lead counts twice.
 
 Webhook URL: `https://apply.quantfarmingteam.io/api/webhooks/typeform`,
 secret = `TYPEFORM_WEBHOOK_SECRET`. Partial responses are refused in code.
@@ -74,12 +74,12 @@ into CAPI `fn` / `ln` for better match quality.
 | `cta_click` | `/` | custom | ✓ | `cta_source: hero` |
 | `application_start` | `/` | custom | ✓ | Typeform popup `onReady` |
 | **`Lead`** | `/` popup `onSubmit` | standard | ✓ | browser half, immediate; `event_id` = hidden field |
-| **`Lead`** (server) | webhook → CAPI | standard | — | **source of truth**; same `event_id` → deduped |
+| **`Lead`** (server) | webhook → CAPI | standard | n/a | **source of truth**; same `event_id` → deduped |
 
 Every browser event also lands in `window.dataLayer` with the full
 attribution payload merged in.
 
-### Lead — identical to julia-lp / raph-lp
+### Lead: identical to julia-lp / raph-lp
 
 1. CTA click → `openApplication()` mints **one** `event_id` per page load and
    builds the popup with it in the hidden fields. Reopening reuses the
@@ -87,7 +87,7 @@ attribution payload merged in.
 2. Typeform `onSubmit` → browser `Lead` fires immediately, client-side, with
    that `event_id` (`once()`, so a double callback cannot double-fire). No
    redirect follows, so nothing can cancel the beacon.
-3. Typeform's **native ending screen** shows "Application received — our team
+3. Typeform's **native ending screen** shows "Application received. Our team
    will reach out shortly." Set that copy in the Typeform ending. The visitor
    closes the popup. `/thank-you` is a static fallback that mounts no analytics
    and fires nothing; nothing links or redirects to it.

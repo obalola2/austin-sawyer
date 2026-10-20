@@ -1,5 +1,5 @@
 /**
- * TRACKING CONFIG — the single source of truth.
+ * TRACKING CONFIG, the single source of truth.
  *
  * Every event name, every Typeform hidden-field name, every vendor id and
  * every threshold resolves through this file. Nothing else reads process.env
@@ -73,7 +73,7 @@ export const WATCH_COMPLETE_RATIO = 0.95;
 /* ── Typeform hidden fields ──────────────────────────────────────────────── */
 
 /**
- * Create ALL of these on the Typeform with EXACTLY these names — Typeform
+ * Create ALL of these on the Typeform with EXACTLY these names. Typeform
  * silently drops unrecognised hidden fields. The webhook reads them back.
  */
 export const HIDDEN_FIELDS = [

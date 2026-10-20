@@ -2,7 +2,7 @@
  * Vendor loaders: Meta Pixel + GA4 (live), TikTok + Google Ads (scaffolded,
  * OFF). The ensureAttribution() call at the top of initPixels() is load-
  * bearing: importing lib/attribution runs the synchronous capture that writes
- * the `_fbc` cookie — strictly before fbq('init') reads it.
+ * the `_fbc` cookie, strictly before fbq('init') reads it.
  */
 import { DEBUG, VENDORS } from "@/config/tracking";
 import { ensureAttribution } from "./attribution";
@@ -74,20 +74,20 @@ function loadGtagScript(id: string): void {
 
 function initGa4(ga4Id: string): void {
   initGtag();
-  // send_page_view off — track() owns PageView so it carries an event_id and
+  // send_page_view off. track() owns PageView so it carries an event_id and
   // the same attribution payload as every other event.
   window.gtag!("config", ga4Id, { send_page_view: false });
   loadGtagScript(ga4Id);
 }
 
-/** Google Ads conversion tag. SCAFFOLDED — OFF until VENDORS.googleAds.enabled. */
+/** Google Ads conversion tag. SCAFFOLDED, OFF until VENDORS.googleAds.enabled. */
 function initGoogleAds(awId: string): void {
   initGtag();
   window.gtag!("config", awId);
   if (!VENDORS.ga4Id) loadGtagScript(awId); // GA4 already loaded gtag.js
 }
 
-/** TikTok pixel. SCAFFOLDED — OFF until VENDORS.tiktok.enabled. */
+/** TikTok pixel. SCAFFOLDED, OFF until VENDORS.tiktok.enabled. */
 function initTikTok(pixelId: string): void {
   const w = window as unknown as Record<string, unknown>;
   if (w.ttq) return;
@@ -122,17 +122,17 @@ export function initPixels(): void {
   w.dataLayer = w.dataLayer || [];
 
   if (VENDORS.metaPixelId) initMetaPixel(VENDORS.metaPixelId, attr.lead_id);
-  else if (DEBUG) console.warn("[pixel] NEXT_PUBLIC_META_PIXEL_ID unset — Meta pixel not loaded");
+  else if (DEBUG) console.warn("[pixel] NEXT_PUBLIC_META_PIXEL_ID unset, Meta pixel not loaded");
 
   if (VENDORS.ga4Id) initGa4(VENDORS.ga4Id);
-  else if (DEBUG) console.warn("[ga4] NEXT_PUBLIC_GA4_ID unset — GA4 not loaded");
+  else if (DEBUG) console.warn("[ga4] NEXT_PUBLIC_GA4_ID unset, GA4 not loaded");
 
   if (VENDORS.googleAds.enabled && VENDORS.googleAds.id) initGoogleAds(VENDORS.googleAds.id);
   if (VENDORS.tiktok.enabled && VENDORS.tiktok.pixelId) initTikTok(VENDORS.tiktok.pixelId);
 }
 
 /**
- * Google Ads conversion for the Lead. SCAFFOLDED — a no-op until the vendor is
+ * Google Ads conversion for the Lead. SCAFFOLDED, a no-op until the vendor is
  * enabled. Called from the Typeform onSubmit alongside the Meta Lead.
  */
 export function googleAdsLeadConversion(transactionId: string): void {

@@ -20,7 +20,7 @@ const inter = Inter({
 
 const TITLE = `${BRAND} | Free training: let the algorithm make the decisions`;
 const DESCRIPTION =
-  "Watch the free training on the system Sawyer uses to trade the markets without the emotion — then apply to work with the team 1-on-1.";
+  "Sawyer trades about 2 hours a day with an algorithm that takes the emotion out of every decision. Watch how it works, then apply to work with him 1-on-1.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),

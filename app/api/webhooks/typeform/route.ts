@@ -69,7 +69,7 @@ function partialMarker(body: TfPayload): string | null {
 
 export async function POST(req: Request): Promise<Response> {
   const secret = process.env.TYPEFORM_WEBHOOK_SECRET;
-  // Raw body FIRST — the HMAC covers the exact bytes Typeform sent.
+  // Raw body FIRST. The HMAC covers the exact bytes Typeform sent.
   const raw = await req.text();
   const sig = req.headers.get("typeform-signature") ?? "";
 
@@ -89,7 +89,7 @@ export async function POST(req: Request): Promise<Response> {
   const marker = partialMarker(body);
   if (marker) {
      
-    console.log("[webhook] partial submission — CAPI skipped", {
+    console.log("[webhook] partial submission, CAPI skipped", {
       lead_id: body.form_response?.hidden?.lead_id,
       marker,
     });
@@ -123,7 +123,7 @@ export async function POST(req: Request): Promise<Response> {
         : `tf_${createHash("sha256").update(raw).digest("hex").slice(0, 32)}`;
        
       console.error(
-        "[webhook] hidden.event_id MISSING — this server Lead cannot dedupe against the browser Lead. " +
+        "[webhook] hidden.event_id MISSING. This server Lead cannot dedupe against the browser Lead. " +
           "Check the Typeform hidden field is named exactly event_id.",
         { fallbackEventId: eventId, lead_id: hidden.lead_id }
       );
@@ -184,7 +184,7 @@ export async function POST(req: Request): Promise<Response> {
     return Response.json({ ok: true, capi: true });
   } catch (err) {
      
-    console.error("[webhook] unhandled error — returning 503 for retry", err);
+    console.error("[webhook] unhandled error, returning 503 for retry", err);
     return new Response("unhandled error", { status: 503 });
   }
 }

@@ -28,7 +28,7 @@ export default function TermsPage() {
         <p>
           Trading involves substantial risk of loss and is not suitable for everyone. Past
           performance does not guarantee future results. Any examples, testimonials, or figures are
-          individual experiences and are not typical or promised — you may make less, nothing, or
+          individual experiences and are not typical or promised. You may make less, nothing, or
           lose money. We are not registered financial advisors.
         </p>
       </section>

@@ -1,6 +1,6 @@
 "use client";
 
-// Vidalytics VSL player — the only source of vsl_play and vsl_watch_*.
+// Vidalytics VSL player, the only source of vsl_play and vsl_watch_*.
 //
 // Progress is measured from CAPTURE-PHASE W3C media events on the container
 // (play / timeupdate / ended): media events don't bubble but they do capture,
@@ -39,7 +39,7 @@ export default function VideoPlayer() {
       if (!el.querySelector("video")) {
          
         console.error(
-          "[vsl] no <video> under the Vidalytics container after 20s — vsl_play / vsl_watch_* cannot fire. Check the embed + account ids."
+          "[vsl] no <video> under the Vidalytics container after 20s. vsl_play / vsl_watch_* cannot fire. Check the embed + account ids."
         );
       } else if (DEBUG) {
         console.log("[vsl] media element present, tracking live");

@@ -1,5 +1,5 @@
 /**
- * Vidalytics embed boot. NO TRACKING HERE — components/VideoPlayer.tsx wires
+ * Vidalytics embed boot. NO TRACKING HERE. components/VideoPlayer.tsx wires
  * capture-phase media listeners on its own container.
  *
  * The dashboard snippet's `loadScript(base + 'player.min.js', cb)` does not

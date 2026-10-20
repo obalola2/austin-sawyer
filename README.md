@@ -1,11 +1,11 @@
-# sawyer-vsl — QuantFarming apply page
+# sawyer-vsl: QuantFarming apply page
 
 Next.js 16 (App Router, Cache Components) + Tailwind v4, deployed on Vercel.
 One VSL page, Typeform popup application, Meta Pixel + CAPI relay, GA4.
 
 ```bash
 npm install
-cp .env.example .env.local      # fill in ids — see docs/TRACKING.md
+cp .env.example .env.local      # fill in ids, see docs/TRACKING.md
 npm run dev                     # http://localhost:3000
 npm run build && npm start      # production preview
 npm run webhook:test            # signed POST to the local webhook (needs TYPEFORM_WEBHOOK_SECRET)
@@ -14,10 +14,9 @@ npm run webhook:test            # signed POST to the local webhook (needs TYPEFO
 Deploy: `vercel --scope blackpod` (preview) · `vercel --prod --scope blackpod`.
 Env vars are set in the Vercel project (`vercel env add <KEY> production`).
 
-- `app/page.tsx` — the page, in order: compliance bar · wordmark · headline ·
-  subhead · VSL · CTA · trust line · footer
-- `app/thank-you` — static fallback only; fires nothing. Lead fires from the popup onSubmit (docs/TRACKING.md §4)
-- `app/terms`, `app/privacy` — Algo Trades LLC, noindex
-- `app/api/webhooks/typeform` — signed Typeform webhook → Meta CAPI Lead
-- `config/tracking.ts` — every event name, hidden field, vendor id
-- `docs/TRACKING.md` — keys, hidden-field list, event map
+- `app/page.tsx`: the page, in order: wordmark · headline · subhead · VSL · CTA · footer
+- `app/thank-you`: static fallback only; fires nothing. Lead fires from the popup onSubmit (docs/TRACKING.md §4)
+- `app/terms`, `app/privacy`: Algo Trades LLC, noindex
+- `app/api/webhooks/typeform`: signed Typeform webhook → Meta CAPI Lead
+- `config/tracking.ts`: every event name, hidden field, vendor id
+- `docs/TRACKING.md`: keys, hidden-field list, event map

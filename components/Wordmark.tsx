@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-/** "QuantFarming" — "Farming" carries the gold premium accent. */
+/** "QuantFarming". "Farming" carries the gold premium accent. */
 export default function Wordmark({ className = "" }: { className?: string }) {
   return (
     <Link

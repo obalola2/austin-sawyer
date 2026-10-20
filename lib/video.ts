@@ -9,7 +9,7 @@ export const videoTracking = {
   play() {
     once(EVENTS.vslPlay);
   },
-  /** @param ratio watched fraction 0–1 */
+  /** @param ratio watched fraction 0 to 1 */
   progress(ratio: number) {
     if (!Number.isFinite(ratio)) return;
     for (const pct of WATCH_MARKS) {

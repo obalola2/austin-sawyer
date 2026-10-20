@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* ── QuantFarming tokens — from the brief, do not improvise ─────────────── */
+/* QuantFarming tokens, from the brief, do not improvise */
 :root {
   --bg: #060708;
   --surface: #0d0f12;
@@ -81,7 +81,7 @@ body {
   filter: blur(8px);
 }
 
-/* ── Primary CTA — the ONE place the accent fills ───────────────────────── */
+/* Primary CTA, the ONE place the accent fills */
 .btn-primary {
   display: inline-flex;
   align-items: center;

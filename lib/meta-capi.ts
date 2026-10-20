@@ -1,4 +1,4 @@
-// Server-side Meta Conversions API sender. SERVER ONLY — references
+// Server-side Meta Conversions API sender. SERVER ONLY. References
 // META_CAPI_TOKEN and must never be imported from a client component.
 
 import { createHash } from "crypto";
@@ -20,7 +20,7 @@ export function normalisePhone(raw?: string | null): string | undefined {
   return digits.length === 10 ? `1${digits}` : digits;
 }
 
-/** Drops empty entries — Meta counts "" against match quality. */
+/** Drops empty entries. Meta counts "" against match quality. */
 function prune<T extends Record<string, unknown>>(obj: T): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(obj)) {
@@ -60,7 +60,7 @@ export async function sendCapiEvent(event: CapiEvent): Promise<CapiResult> {
 
   if (!pixelId || !token) {
      
-    console.error("[capi] NEXT_PUBLIC_META_PIXEL_ID or META_CAPI_TOKEN unset — event dropped", {
+    console.error("[capi] NEXT_PUBLIC_META_PIXEL_ID or META_CAPI_TOKEN unset, event dropped", {
       event_name: event.event_name,
       event_id: event.event_id,
     });

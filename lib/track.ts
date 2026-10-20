@@ -1,4 +1,4 @@
-// track() — fires each event to Meta pixel + GA4 + dataLayer (+ TikTok when
+// track() fires each event to Meta pixel + GA4 + dataLayer (+ TikTok when
 // enabled) with a shared event_id. The Lead's event_id also travels through
 // Typeform's hidden fields to the webhook, which fires the CAPI twin. Meta
 // dedupes on (event_name, event_id). Never regenerate that id.
@@ -53,7 +53,7 @@ export function track(
     window.gtag("event", name, payload);
   }
 
-  // TikTok — scaffolded OFF. Only reached when lib/pixels.ts booted ttq.
+  // TikTok, scaffolded OFF. Only reached when lib/pixels.ts booted ttq.
   if (VENDORS.tiktok.enabled && window.ttq) {
     window.ttq.track(name, params, { event_id: id });
   }

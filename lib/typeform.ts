@@ -7,7 +7,7 @@
 // hidden field (→ webhook → CAPI Lead, the source of truth) AND into the
 // browser Lead fired from onSubmit below. Meta merges browser + server only
 // when event_name AND event_id match, so the popup is built once and reopened
-// — never rebuilt with a new id.
+// and never rebuilt with a new id.
 //
 // There is NO redirect. Typeform's native ending screen carries the
 // "Application received" message; the visitor closes the popup themselves.
@@ -62,7 +62,7 @@ export function openApplication(ctaSource: CtaSource): void {
     // console.ERROR: the visitor clicked and nothing opened. Not a warning.
      
     console.error(
-      "[typeform] NEXT_PUBLIC_TYPEFORM_ID is unset — the CTA is inert. Set it and redeploy."
+      "[typeform] NEXT_PUBLIC_TYPEFORM_ID is unset, so the CTA is inert. Set it and redeploy."
     );
     return;
   }
@@ -88,7 +88,7 @@ export function openApplication(ctaSource: CtaSource): void {
         once(EVENTS.applicationStart, { cta_source: ctaSource });
       },
       onSubmit: ({ responseId }) => {
-        // Browser half of the deduplicated Lead — SAME id as the hidden field
+        // Browser half of the deduplicated Lead, SAME id as the hidden field
         // the webhook will send to CAPI. Immediate, client-side, no navigation
         // follows, so nothing can cancel the beacon.
         once(
