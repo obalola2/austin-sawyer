@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import ComplianceBar from "@/components/ComplianceBar";
 import Footer from "@/components/Footer";
 import Wordmark from "@/components/Wordmark";
 
@@ -15,7 +14,6 @@ export const metadata: Metadata = {
 export default function ThankYouPage() {
   return (
     <>
-      <ComplianceBar />
       <main className="relative flex-1 overflow-hidden">
         <div className="hero-glow" aria-hidden="true" />
         <section className="relative mx-auto flex w-full max-w-2xl flex-col items-center px-4 pt-10 pb-20 text-center sm:pt-14 sm:pb-28">

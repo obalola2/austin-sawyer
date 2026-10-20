@@ -86,8 +86,9 @@ export const HIDDEN_FIELDS = [
   "utm_content",
   "utm_term",
   "fbclid",
-  "gclid",
-  "ttclid",
+  "campaign_id",
+  "adset_id",
+  "ad_id",
   "fbc",
   "fbp",
   "landing_path",
@@ -98,3 +99,26 @@ export type HiddenField = (typeof HIDDEN_FIELDS)[number];
 
 /** Closed union: a typo here would open an unwatched bucket in reporting. */
 export type CtaSource = "hero";
+
+/* ── Close CRM ───────────────────────────────────────────────────────────── */
+
+/**
+ * Close lead custom fields, by id. These exist on the Quant Farming Team org
+ * today; a renamed field keeps its id, a deleted one makes the webhook log a
+ * Close 400 for that lead. Values are written by lib/close.ts from the
+ * Typeform hidden fields. CLOSE_API_KEY (server only) turns the push on.
+ */
+export const CLOSE_FIELDS = {
+  source: "cf_T9yEhFpjy5emHa9gF9jvHJzFw5Z84nE5sfLqEywnECo", // Source       ← utm_source
+  medium: "cf_qkrvobNidbAZR4yZFccyBaaT9iwyYdOKet5WDggMblE", // Medium       ← utm_medium
+  campaign: "cf_PFtCkuX0vAZvXJiEHITnhAXpUZOubBgCWMsA6BHCRwW", // Campaign     ← utm_campaign
+  adset: "cf_YNXkmpfdXnGY5Wjkd5YAnHinICJzOu7hqNmBLm6EQVp", // Ad Set       ← utm_term
+  adName: "cf_WtzzcnDlt8wvbu3mleFTkpVZEBA0lc2Gftri4TRGpSL", // Ad Name      ← utm_content
+  campaignId: "cf_Sj6GA4JQmyqbFZmo5LUYGp4VStMv5EoKA1SSZ05i5As", // Campaign ID  ← campaign_id
+  adsetId: "cf_K2Vp2IEcoNdqeIphdjkpA0Wbruocr9jHIUAxENUd63C", // Adset ID     ← adset_id
+  adId: "cf_fpYIElGU3sFvZS0FHrQjvS1Itphk4ujcQmAnq6ijLsA", // Ad ID        ← ad_id
+  leadCameIn: "cf_Dbm8c5rKxR5wdFkJRpxUWfg58LDWZnu4PbAtbkucg40", // Time Lead Came In ← submitted_at
+  funnel: "cf_Ty6gjCnmBnHkfsdyKx1CXGNJUbpjPrh6WJmP6jtDKzN", // Funnel (choices) = "Typeform"
+} as const;
+
+export const CLOSE_FUNNEL_VALUE = "Typeform";

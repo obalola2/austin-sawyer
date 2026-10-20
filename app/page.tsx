@@ -19,12 +19,12 @@ export default function Page() {
             <Wordmark />
 
             <h1 className="font-display mt-8 max-w-[22ch] text-center text-[2rem] font-bold leading-[1.1] tracking-[-0.02em] text-text sm:mt-10 sm:text-[2.75rem] md:text-[3.25rem]">
-              Trading is hard until you let the algorithm make the decisions.
+              Trading is hard when you&rsquo;re doing it alone.
             </h1>
 
             <p className="mt-5 max-w-[46ch] text-center text-[1.0625rem] leading-relaxed text-muted sm:text-lg">
-              I trade about 2 hours a day with an algorithm that takes the emotion out of every
-              decision. Watch how it works, then apply to work with me 1-on-1.
+              We built a nationwide community around a rules-based trading system, so you have the
+              structure, the tools, and the people to grow with. Watch how it works below.
             </p>
           </div>
 

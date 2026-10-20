@@ -1,5 +1,4 @@
 import Link from "next/link";
-import ComplianceBar from "./ComplianceBar";
 import Footer from "./Footer";
 import PageViewOnly from "./PageViewOnly";
 import Wordmark from "./Wordmark";
@@ -17,7 +16,6 @@ export default function LegalPage({
   return (
     <>
       <PageViewOnly />
-      <ComplianceBar />
       <header className="px-4 pt-8 pb-2 text-center">
         <Wordmark />
       </header>

@@ -18,9 +18,9 @@ const inter = Inter({
   display: "swap",
 });
 
-const TITLE = `${BRAND} | Free training: let the algorithm make the decisions`;
+const TITLE = `${BRAND} | Trading is hard when you're doing it alone`;
 const DESCRIPTION =
-  "I trade about 2 hours a day with an algorithm that takes the emotion out of every decision. Watch how it works, then apply to work with me 1-on-1.";
+  "We built a nationwide community around a rules-based trading system, so you have the structure, the tools, and the people to grow with. Watch how it works, then apply.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),

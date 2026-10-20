@@ -1,7 +1,7 @@
 # sawyer-vsl: QuantFarming apply page
 
 Next.js 16 (App Router, Cache Components) + Tailwind v4, deployed on Vercel.
-One VSL page, Typeform popup application, Meta Pixel + CAPI relay, GA4.
+One VSL page, Typeform popup application, Meta Pixel + CAPI relay, Close CRM upsert, GA4.
 
 ```bash
 npm install
@@ -17,6 +17,6 @@ Env vars are set in the Vercel project (`vercel env add <KEY> production`).
 - `app/page.tsx`: the page, in order: wordmark · headline · subhead · VSL · CTA · footer
 - `app/thank-you`: static fallback only; fires nothing. Lead fires from the popup onSubmit (docs/TRACKING.md §4)
 - `app/terms`, `app/privacy`: Algo Trades LLC, noindex
-- `app/api/webhooks/typeform`: signed Typeform webhook → Meta CAPI Lead
+- `app/api/webhooks/typeform`: signed Typeform webhook → Meta CAPI Lead + Close lead upsert (`lib/close.ts`)
 - `config/tracking.ts`: every event name, hidden field, vendor id
 - `docs/TRACKING.md`: keys, hidden-field list, event map

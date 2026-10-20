@@ -1,7 +1,8 @@
 // Attribution capture. Runs at module scope on first client load.
-// Captures utm_*, fbclid, gclid, ttclid, fbp, fbc, landing_path, referrer,
-// persists them to localStorage + a first-party cookie, then hands them to
-// Typeform as hidden fields and back out through the webhook to Meta CAPI.
+// Captures utm_*, fbclid, campaign_id, adset_id, ad_id, fbp, fbc, landing_path,
+// referrer, persists them to localStorage + a first-party cookie, then hands them
+// to Typeform as hidden fields and back out through the webhook to Meta CAPI
+// and Close. Meta-only stack: gclid and ttclid are not captured.
 
 import { DEBUG } from "@/config/tracking";
 
@@ -13,8 +14,10 @@ export type Attribution = {
   utm_content: string;
   utm_term: string;
   fbclid: string;
-  gclid: string;
-  ttclid: string;
+  /** Meta ad ids from the URL template: {{campaign.id}} {{adset.id}} {{ad.id}} */
+  campaign_id: string;
+  adset_id: string;
+  ad_id: string;
   fbc: string;
   fbp: string;
   /** First-touch context. First value wins and is never overwritten. */
@@ -37,8 +40,9 @@ const EMPTY: Attribution = {
   utm_content: "",
   utm_term: "",
   fbclid: "",
-  gclid: "",
-  ttclid: "",
+  campaign_id: "",
+  adset_id: "",
+  ad_id: "",
   fbc: "",
   fbp: "",
   landing_path: "",
@@ -142,8 +146,9 @@ function capture(search?: string): Attribution {
     "utm_content",
     "utm_term",
     "fbclid",
-    "gclid",
-    "ttclid",
+    "campaign_id",
+    "adset_id",
+    "ad_id",
   ] as const) {
     take(k);
   }

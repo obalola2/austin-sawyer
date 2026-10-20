@@ -1,18 +1,20 @@
-// Typeform webhook → server-side Meta CAPI Lead.
+// Typeform webhook → server-side Meta CAPI Lead + Close CRM upsert.
 //
 // The signature is verified BEFORE anything else runs. The endpoint is public;
 // the HMAC check is the only thing in front of it. A missing
 // TYPEFORM_WEBHOOK_SECRET rejects every request with 401 (fail closed).
 //
-// Retry posture: the submission token is recorded only AFTER a successful
-// send, and a retryable CAPI failure returns 503 so Typeform retries. Safe
-// because every retry carries the same event_id (hidden field, or a
-// content-derived fallback), so Meta collapses duplicates.
+// Retry posture: the submission token is recorded only AFTER both sends
+// succeed, and a retryable CAPI or Close failure returns 503 so Typeform
+// retries. Safe because every retry carries the same event_id (hidden field,
+// or a content-derived fallback), so Meta collapses duplicates, and the Close
+// push is an upsert keyed on the applicant email.
 //
 // No `runtime` / `dynamic` exports: Next 16 Cache Components forbids them, and
 // POST handlers are never cached anyway.
 
 import { createHash, createHmac, timingSafeEqual } from "crypto";
+import { upsertCloseLead } from "@/lib/close";
 import { normalisePhone, sendCapiEvent, sha256 } from "@/lib/meta-capi";
 import { siteUrl } from "@/lib/site-url";
 
@@ -160,15 +162,15 @@ export async function POST(req: Request): Promise<Response> {
         utm_content: hidden.utm_content,
         utm_term: hidden.utm_term,
         fbclid: hidden.fbclid,
-        gclid: hidden.gclid,
-        ttclid: hidden.ttclid,
+        campaign_id: hidden.campaign_id,
+        adset_id: hidden.adset_id,
+        ad_id: hidden.ad_id,
         referrer: hidden.referrer,
         landing_path: hidden.landing_path,
       },
     });
 
     if (!result.ok) {
-       
       console.error("[webhook] CAPI relay failed", {
         reason: result.reason,
         retryable: result.retryable,
@@ -177,11 +179,44 @@ export async function POST(req: Request): Promise<Response> {
         token,
       });
       if (result.retryable) return new Response("capi send failed, retry", { status: 503 });
-      return Response.json({ ok: false, capi: false, reason: result.reason });
     }
 
-    if (token) rememberToken(token);
-    return Response.json({ ok: true, capi: true });
+    // Close CRM: attribution lands on the lead (upsert by email). Runs even
+    // when CAPI is unconfigured; a missing Meta token must not lose a lead.
+    const crm = await upsertCloseLead({
+      email,
+      phone: find("phone_number")?.phone_number,
+      firstName,
+      lastName,
+      submittedAt: fr.submitted_at,
+      attribution: {
+        utm_source: hidden.utm_source,
+        utm_medium: hidden.utm_medium,
+        utm_campaign: hidden.utm_campaign,
+        utm_content: hidden.utm_content,
+        utm_term: hidden.utm_term,
+        campaign_id: hidden.campaign_id,
+        adset_id: hidden.adset_id,
+        ad_id: hidden.ad_id,
+      },
+    });
+
+    if (!crm.ok && crm.reason !== "missing config") {
+      console.error("[webhook] Close upsert failed", {
+        reason: crm.reason,
+        retryable: crm.retryable,
+        lead_id: hidden.lead_id,
+        token,
+      });
+      if (crm.retryable) return new Response("close upsert failed, retry", { status: 503 });
+    }
+
+    if (token && result.ok && (crm.ok || crm.reason === "missing config")) rememberToken(token);
+    return Response.json({
+      ok: result.ok,
+      capi: result.ok ? true : { ok: false, reason: result.reason },
+      crm: crm.ok ? crm.action : crm.reason === "missing config" ? "skipped" : { ok: false, reason: crm.reason },
+    });
   } catch (err) {
      
     console.error("[webhook] unhandled error, returning 503 for retry", err);
