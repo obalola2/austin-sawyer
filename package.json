@@ -1,14 +1,17 @@
 {
-  "name": "sawyer-lp",
+  "name": "sawyer-vsl",
   "version": "0.1.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "webhook:test": "node scripts/webhook-test.mjs"
   },
   "dependencies": {
+    "@typeform/embed": "^6.1.1",
     "next": "16.4.2",
     "react": "19.3.0",
     "react-dom": "19.3.0"

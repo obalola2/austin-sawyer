@@ -1,0 +1,16 @@
+"use client";
+
+// /terms and /privacy: PageView and nothing else.
+import { useEffect } from "react";
+import "@/lib/attribution";
+import { EVENTS } from "@/config/tracking";
+import { initPixels } from "@/lib/pixels";
+import { once } from "@/lib/track";
+
+export default function PageViewOnly() {
+  useEffect(() => {
+    initPixels();
+    once(EVENTS.pageView);
+  }, []);
+  return null;
+}

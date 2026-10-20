@@ -1,0 +1,90 @@
+// track() — fires each event to Meta pixel + GA4 + dataLayer (+ TikTok when
+// enabled) with a shared event_id. The Lead's event_id also travels through
+// Typeform's hidden fields to the webhook, which fires the CAPI twin. Meta
+// dedupes on (event_name, event_id). Never regenerate that id.
+
+import { DEBUG, META_STANDARD_EVENTS, VENDORS } from "@/config/tracking";
+import { getAttribution } from "./attribution";
+
+declare global {
+  interface Window {
+    fbq?: (...args: unknown[]) => void;
+    gtag?: (...args: unknown[]) => void;
+    ttq?: { track: (name: string, params?: unknown, opts?: unknown) => void };
+    dataLayer?: Record<string, unknown>[];
+  }
+}
+
+export { DEBUG };
+
+export function eventId(): string {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
+    return crypto.randomUUID();
+  }
+  return `ev_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+export function track(
+  name: string,
+  params: Record<string, unknown> = {},
+  opts: { eventId?: string } = {}
+): string {
+  const id = opts.eventId ?? eventId();
+  if (typeof window === "undefined") return id;
+
+  const attr = getAttribution();
+
+  // Meta: the pixel reads _fbp/_fbc from cookies itself; lead_id rides along
+  // so Events Manager rows can be joined to the CRM.
+  const metaPayload = { ...params, lead_id: attr.lead_id };
+
+  // GA4 + dataLayer get the FULL attribution-merged payload so reports can be
+  // split by campaign. fbclid_at is internal to fbc construction.
+  const { fbclid_at: _fbclidAt, ...reportable } = attr;
+  void _fbclidAt;
+  const payload = { ...reportable, ...params, event_id: id };
+
+  if (typeof window.fbq === "function") {
+    const verb = META_STANDARD_EVENTS.has(name) ? "track" : "trackCustom";
+    window.fbq(verb, name, metaPayload, { eventID: id });
+  }
+
+  if (typeof window.gtag === "function") {
+    window.gtag("event", name, payload);
+  }
+
+  // TikTok — scaffolded OFF. Only reached when lib/pixels.ts booted ttq.
+  if (VENDORS.tiktok.enabled && window.ttq) {
+    window.ttq.track(name, params, { event_id: id });
+  }
+
+  window.dataLayer = window.dataLayer || [];
+  window.dataLayer.push({ event: name, ...payload });
+
+  if (DEBUG) {
+     
+    console.log(`[track] ${name}`, payload);
+  }
+  return id;
+}
+
+/**
+ * Fire-once ledger at MODULE scope: React StrictMode double-invokes effects in
+ * dev, and a component-scoped ledger would let a remount refire once-only
+ * events.
+ */
+const fired = new Set<string>();
+
+export function once(
+  name: string,
+  params: Record<string, unknown> = {},
+  opts: { eventId?: string } = {}
+): string | null {
+  if (fired.has(name)) return null;
+  fired.add(name);
+  return track(name, params, opts);
+}
+
+export function hasFired(name: string): boolean {
+  return fired.has(name);
+}

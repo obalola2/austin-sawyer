@@ -1,0 +1,109 @@
+# Tracking — Sawyer / QuantFarming VSL
+
+One page (`/`), one CTA, one form. Same spine as julia-lp / raph-lp:
+attribution captured at module scope → `track()` fans out to Meta pixel + GA4 +
+dataLayer with a shared `event_id` → Typeform popup carries attribution as
+hidden fields → signed webhook relays a server-side **Lead** via CAPI with the
+same `event_id` → Meta dedupes browser + server on `(event_name, event_id)`.
+
+Config lives in `config/tracking.ts`. Nothing else reads env for tracking.
+
+## 1. Environment keys
+
+| Key | Where | Scope |
+|---|---|---|
+| `NEXT_PUBLIC_META_PIXEL_ID` | Meta Events Manager → Data Sources | public + server (CAPI) |
+| `META_CAPI_TOKEN` | Events Manager → Settings → Conversions API | **server only** |
+| `META_TEST_EVENT_CODE` | Events Manager → Test Events | server, temporary |
+| `NEXT_PUBLIC_GA4_ID` | GA4 Admin → Data Streams (G-…) | public |
+| `NEXT_PUBLIC_TYPEFORM_ID` | form.typeform.com/to/**id** | public |
+| `TYPEFORM_WEBHOOK_SECRET` | Typeform → Connect → Webhooks | **server only** |
+| `NEXT_PUBLIC_VIDALYTICS_ID` | embed snippet `vidalytics_embed_{ID}` | public |
+| `NEXT_PUBLIC_VIDALYTICS_ACCOUNT_ID` | embed snippet `/embeds/{ACCOUNT}/{ID}/` | public |
+| `NEXT_PUBLIC_SITE_URL` | `https://apply.quantfarmingteam.io` | public + server |
+| `NEXT_PUBLIC_TIKTOK_PIXEL_ID` | TikTok Events Manager — **OFF** | public |
+| `NEXT_PUBLIC_GOOGLE_ADS_ID` / `_LEAD_LABEL` | Google Ads conversion — **OFF** | public |
+| `NEXT_PUBLIC_TRACK_DEBUG` | `true` locally only | public |
+
+TikTok and Google Ads are scaffolded in `lib/pixels.ts` behind
+`VENDORS.tiktok.enabled` / `VENDORS.googleAds.enabled` (both `false`). Flip the
+flag **and** set the id to go live.
+
+## 2. Attribution (captured on load, persisted 90 days)
+
+`lib/attribution.ts` runs at module scope on first client load, before the
+pixel inits. Stored in `localStorage` + cookie `qf_attr`.
+
+| Field | Source | Rule |
+|---|---|---|
+| `utm_source/medium/campaign/content/term` | URL | new value wins over stored |
+| `fbclid`, `gclid`, `ttclid` | URL | new value wins |
+| `fbp` | `_fbp` cookie | re-read on every `getAttribution()` |
+| `fbc` | `_fbc` cookie, else **rebuilt** `fb.1.<ts>.<fbclid>` and written to `_fbc` | rebuilt before `fbq('init')` |
+| `landing_path` | first pathname + query | first touch wins |
+| `referrer` | `document.referrer` | first touch wins |
+| `lead_id` | generated UUID | once per visitor |
+
+## 3. Typeform hidden fields (create ALL, exact names)
+
+```
+lead_id  event_id  cta_source
+utm_source  utm_medium  utm_campaign  utm_content  utm_term
+fbclid  gclid  ttclid  fbc  fbp
+landing_path  referrer
+```
+
+Typeform silently drops hidden fields that don't exist on the form.
+`event_id` is the dedup key — without it every Lead counts twice.
+
+Webhook URL: `https://apply.quantfarmingteam.io/api/webhooks/typeform`,
+secret = `TYPEFORM_WEBHOOK_SECRET`. Partial responses are refused in code.
+
+Optional: a short-text question with ref `first_name` / `last_name` is hashed
+into CAPI `fn` / `ln` for better match quality.
+
+## 4. Event map
+
+| Event | Where | Meta | GA4 | Notes |
+|---|---|---|---|---|
+| `PageView` | every route | standard | ✓ | `once()` per page load |
+| `ViewContent` | `/` | standard | ✓ | VSL frame ≥50% visible; `content_name: vsl` |
+| `vsl_play` | `/` | custom | ✓ | first `play` on the Vidalytics `<video>` |
+| `vsl_watch_25/50/75/100` | `/` | custom | ✓ | `timeupdate` ratio; 100 at ≥95% or `ended` |
+| `cta_click` | `/` | custom | ✓ | `cta_source: hero` |
+| `application_start` | `/` | custom | ✓ | Typeform popup `onReady` |
+| **`Lead`** | `/thank-you` | standard | ✓ | browser half; `event_id` = hidden field |
+| **`Lead`** (server) | webhook → CAPI | standard | — | same `event_id` → deduped |
+| `CompleteRegistration` | `/thank-you` | standard | ✓ | `event_id` = `<lead event_id>-cr` |
+
+Every browser event also lands in `window.dataLayer` with the full
+attribution payload merged in.
+
+### How Lead reaches /thank-you without double-firing
+
+1. CTA click → `openApplication()` mints **one** `event_id` per page load and
+   builds the popup with hidden fields. Reopening reuses the instance.
+2. Typeform `onSubmit` → `stashPendingLead()` writes `{eventId, leadId,
+   ctaSource, responseId}` to `sessionStorage` and redirects to `/thank-you`.
+3. `ThankYouTracking` consumes (reads + deletes) the handoff and fires `Lead`
+   with that `eventId`, then `CompleteRegistration`. Refresh or direct visit →
+   `PageView` only.
+4. Typeform webhook → CAPI `Lead` with the same `event_id`, hashed email /
+   phone / `external_id` (= `lead_id`), `fbp`, `fbc`, UA.
+
+Set the Meta **AEM** priority on the dataset: Lead › CompleteRegistration ›
+vsl_watch_50 › vsl_play › ViewContent › PageView (adjust once traffic runs).
+
+## 5. Local check
+
+```bash
+cp .env.example .env.local   # fill ids; set NEXT_PUBLIC_TRACK_DEBUG=true
+npm run dev
+# console shows [attr] / [pixel] / [track] lines; window.__qfDebug.getAttribution()
+TYPEFORM_WEBHOOK_SECRET=<same as .env.local> npm run webhook:test
+# → 200 {"ok":true,"capi":true}  (or capi:false "missing config" with no token)
+```
+
+Pre-launch: Events Manager → Test Events with `META_TEST_EVENT_CODE`, submit a
+real test application, confirm ONE Lead with both browser + server rows merged,
+then remove the test code.

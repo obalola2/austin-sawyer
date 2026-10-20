@@ -1,0 +1,105 @@
+/**
+ * TRACKING CONFIG — the single source of truth.
+ *
+ * Every event name, every Typeform hidden-field name, every vendor id and
+ * every threshold resolves through this file. Nothing else reads process.env
+ * for a tracking value, with one deliberate exception: the server-only CAPI
+ * token in lib/meta-capi.ts (that module throws if it reaches the browser).
+ *
+ * The env reads are written out longhand on purpose. Next inlines
+ * `process.env.NEXT_PUBLIC_*` by matching the literal expression text; a
+ * computed lookup inlines as `undefined` in the client bundle. Do not loop.
+ *
+ * Every id falls back to the EMPTY STRING, never a placeholder. Empty means
+ * "not configured" and every consumer guards on it.
+ */
+
+export const BRAND = "QuantFarming";
+export const LEGAL_ENTITY = "Algo Trades LLC";
+export const SUPPORT_EMAIL = "support@quantfarmingteam.io";
+
+/* ── vendor ids (public) ─────────────────────────────────────────────────── */
+
+export const VENDORS = {
+  metaPixelId: process.env.NEXT_PUBLIC_META_PIXEL_ID ?? "",
+  ga4Id: process.env.NEXT_PUBLIC_GA4_ID ?? "",
+  typeformId: process.env.NEXT_PUBLIC_TYPEFORM_ID ?? "",
+  vidalyticsEmbedId: process.env.NEXT_PUBLIC_VIDALYTICS_ID ?? "",
+  vidalyticsAccountId: process.env.NEXT_PUBLIC_VIDALYTICS_ACCOUNT_ID ?? "",
+  /** Scaffolded, OFF. Flip `enabled` AND set the id to go live. */
+  tiktok: {
+    enabled: false,
+    pixelId: process.env.NEXT_PUBLIC_TIKTOK_PIXEL_ID ?? "",
+  },
+  /** Scaffolded, OFF. Google Ads conversion tag (AW-…) + the Lead label. */
+  googleAds: {
+    enabled: false,
+    id: process.env.NEXT_PUBLIC_GOOGLE_ADS_ID ?? "",
+    leadLabel: process.env.NEXT_PUBLIC_GOOGLE_ADS_LEAD_LABEL ?? "",
+  },
+} as const;
+
+export const DEBUG = process.env.NEXT_PUBLIC_TRACK_DEBUG === "true";
+
+/* ── event names ─────────────────────────────────────────────────────────── */
+
+/**
+ * Meta STANDARD events go out with fbq('track'); everything else is
+ * fbq('trackCustom'). GA4 receives every name verbatim.
+ */
+export const EVENTS = {
+  pageView: "PageView",
+  viewContent: "ViewContent",
+  vslPlay: "vsl_play",
+  vslWatch: (pct: 25 | 50 | 75 | 100) => `vsl_watch_${pct}` as const,
+  ctaClick: "cta_click",
+  applicationStart: "application_start",
+  lead: "Lead",
+  completeRegistration: "CompleteRegistration",
+} as const;
+
+export const META_STANDARD_EVENTS: ReadonlySet<string> = new Set([
+  "PageView",
+  "ViewContent",
+  "Lead",
+  "CompleteRegistration",
+  "Schedule",
+  "Purchase",
+]);
+
+/** Watch marks, in order. 100 fires at ≥95% or on `ended`. */
+export const WATCH_MARKS = [25, 50, 75, 100] as const;
+export const WATCH_COMPLETE_RATIO = 0.95;
+
+/* ── Typeform hidden fields ──────────────────────────────────────────────── */
+
+/**
+ * Create ALL of these on the Typeform with EXACTLY these names — Typeform
+ * silently drops unrecognised hidden fields. The webhook reads them back.
+ */
+export const HIDDEN_FIELDS = [
+  "lead_id",
+  "event_id",
+  "cta_source",
+  "utm_source",
+  "utm_medium",
+  "utm_campaign",
+  "utm_content",
+  "utm_term",
+  "fbclid",
+  "gclid",
+  "ttclid",
+  "fbc",
+  "fbp",
+  "landing_path",
+  "referrer",
+] as const;
+
+export type HiddenField = (typeof HIDDEN_FIELDS)[number];
+
+/** Closed union: a typo here would open an unwatched bucket in reporting. */
+export type CtaSource = "hero";
+
+/* ── routes ──────────────────────────────────────────────────────────────── */
+
+export const THANK_YOU_PATH = "/thank-you";
