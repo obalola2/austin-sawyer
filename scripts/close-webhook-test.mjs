@@ -1,9 +1,9 @@
 // Signs the Close fixture with CLOSE_WEBHOOK_SIGNATURE_KEY (hex) and POSTs it
 // to the local Close webhook. Usage:
 //   CLOSE_WEBHOOK_SIGNATURE_KEY=<hex> npm run close:webhook:test [-- http://localhost:3000]
-// With CLOSE_API_KEY unset the route answers {"ok":false,"skipped":"missing config"}:
-// the signature path is what this exercises locally. Point the fixture's lead_id
-// at a real Close lead and set CLOSE_API_KEY to run the full Purchase path.
+// Smoke test for a deployed URL. With CLOSE_API_KEY unset the route answers
+// {"ok":false,"skipped":"missing config"}. The full relay logic is covered by
+// `npm test` (tests/close-webhook.test.mjs) against a mock Close API.
 import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 

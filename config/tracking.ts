@@ -103,24 +103,27 @@ export type CtaSource = "hero";
 /* ── Close CRM ───────────────────────────────────────────────────────────── */
 
 /**
- * Close lead custom fields, by id. These exist on the Quant Farming Team org
- * today; a renamed field keeps its id, a deleted one makes the webhook log a
- * Close 400 for that lead. Values are written by lib/close.ts from the
- * Typeform hidden fields. CLOSE_API_KEY (server only) turns the push on.
+ * Close lead custom fields, by id (Quant Farming Team org). READ by the
+ * Close → CAPI relay: attribution is passed through on downstream events and
+ * `funnel` gates which leads are relayed at all. Nothing here writes to Close;
+ * Typeform → Close is owned by Make. A renamed field keeps its id.
  */
 export const CLOSE_FIELDS = {
-  source: "cf_T9yEhFpjy5emHa9gF9jvHJzFw5Z84nE5sfLqEywnECo", // Source       ← utm_source
-  medium: "cf_qkrvobNidbAZR4yZFccyBaaT9iwyYdOKet5WDggMblE", // Medium       ← utm_medium
-  campaign: "cf_PFtCkuX0vAZvXJiEHITnhAXpUZOubBgCWMsA6BHCRwW", // Campaign     ← utm_campaign
-  adset: "cf_YNXkmpfdXnGY5Wjkd5YAnHinICJzOu7hqNmBLm6EQVp", // Ad Set       ← utm_term
-  adName: "cf_WtzzcnDlt8wvbu3mleFTkpVZEBA0lc2Gftri4TRGpSL", // Ad Name      ← utm_content
-  campaignId: "cf_Sj6GA4JQmyqbFZmo5LUYGp4VStMv5EoKA1SSZ05i5As", // Campaign ID  ← campaign_id
-  adsetId: "cf_K2Vp2IEcoNdqeIphdjkpA0Wbruocr9jHIUAxENUd63C", // Adset ID     ← adset_id
-  adId: "cf_fpYIElGU3sFvZS0FHrQjvS1Itphk4ujcQmAnq6ijLsA", // Ad ID        ← ad_id
-  leadCameIn: "cf_Dbm8c5rKxR5wdFkJRpxUWfg58LDWZnu4PbAtbkucg40", // Time Lead Came In ← submitted_at
-  funnel: "cf_Ty6gjCnmBnHkfsdyKx1CXGNJUbpjPrh6WJmP6jtDKzN", // Funnel (choices) = "Typeform"
+  source: "cf_T9yEhFpjy5emHa9gF9jvHJzFw5Z84nE5sfLqEywnECo", // Source       (utm_source)
+  medium: "cf_qkrvobNidbAZR4yZFccyBaaT9iwyYdOKet5WDggMblE", // Medium       (utm_medium)
+  campaign: "cf_PFtCkuX0vAZvXJiEHITnhAXpUZOubBgCWMsA6BHCRwW", // Campaign     (utm_campaign)
+  adset: "cf_YNXkmpfdXnGY5Wjkd5YAnHinICJzOu7hqNmBLm6EQVp", // Ad Set       (utm_term)
+  adName: "cf_WtzzcnDlt8wvbu3mleFTkpVZEBA0lc2Gftri4TRGpSL", // Ad Name      (utm_content)
+  campaignId: "cf_Sj6GA4JQmyqbFZmo5LUYGp4VStMv5EoKA1SSZ05i5As", // Campaign ID
+  adsetId: "cf_K2Vp2IEcoNdqeIphdjkpA0Wbruocr9jHIUAxENUd63C", // Adset ID
+  adId: "cf_fpYIElGU3sFvZS0FHrQjvS1Itphk4ujcQmAnq6ijLsA", // Ad ID
+  funnel: "cf_Ty6gjCnmBnHkfsdyKx1CXGNJUbpjPrh6WJmP6jtDKzN", // Funnel (choices: DMs | Typeform | YouTube)
 } as const;
 
+/**
+ * Only leads whose Funnel is this value are relayed to Meta. Compared trimmed
+ * and case-insensitively. Anything else skips with reason wrong_lead_type.
+ */
 export const CLOSE_FUNNEL_VALUE = "Typeform";
 
 /* ── Close → CAPI downstream events ──────────────────────────────────────── */
@@ -130,15 +133,21 @@ export const CLOSE_FUNNEL_VALUE = "Typeform";
  * app/api/webhooks/close/route.ts on a lead status change. Labels are matched
  * exactly as Close shows them. A status missing here is ignored (200).
  *
+ * Every relayed event is gated on the lead's Funnel === CLOSE_FUNNEL_VALUE.
+ *
  * Purchase value is NEVER a constant: it is read from the lead's opportunity
  * (lib/close.ts getOpportunityValue). No opportunity, or value 0 → no Purchase.
  */
-export const CLOSE_STATUS_EVENTS: Readonly<Record<string, "Schedule" | "Purchase">> = {
+export type CloseRelayEvent = "Schedule" | "DepositPaid" | "Purchase";
+
+export const CLOSE_STATUS_EVENTS: Readonly<Record<string, CloseRelayEvent>> = {
   Booked: "Schedule",
+  "Deposit Paid": "DepositPaid", // custom event, no value
   Closed: "Purchase",
 };
 
-export const PURCHASE_CONTENT = {
+/** content_* on DepositPaid and Purchase. */
+export const OFFER_CONTENT = {
   content_name: "qft_coaching",
   content_category: "high_ticket",
 } as const;

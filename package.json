@@ -10,7 +10,9 @@
     "typecheck": "tsc --noEmit",
     "webhook:test": "node scripts/webhook-test.mjs",
     "close:webhook:test": "node scripts/close-webhook-test.mjs",
-    "close:subscribe": "node scripts/close-subscribe.mjs"
+    "close:subscribe": "node scripts/close-subscribe.mjs",
+    "pretest": "next build",
+    "test": "node --test \"tests/**/*.test.mjs\""
   },
   "dependencies": {
     "@typeform/embed": "^6.1.1",

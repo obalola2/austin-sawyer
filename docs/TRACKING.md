@@ -5,8 +5,8 @@ attribution captured at module scope → `track()` fans out to Meta pixel + GA4 
 dataLayer with a shared `event_id` → Typeform popup carries attribution as
 hidden fields → browser **Lead** fires from the popup `onSubmit` → signed webhook
 relays the server-side **Lead** via CAPI with the same `event_id` → Meta dedupes
-browser + server on `(event_name, event_id)` → the same webhook upserts the lead
-into Close with the ad attribution on the lead record.
+browser + server on `(event_name, event_id)`. Typeform → Close is owned by
+**Make**; a Close webhook relays lead status changes back to CAPI (§4).
 
 Config lives in `config/tracking.ts`. Nothing else reads env for tracking.
 
@@ -87,6 +87,7 @@ into CAPI `fn` / `ln` for better match quality.
 | **`Lead`** | `/` popup `onSubmit` | standard | ✓ | browser half, immediate; `event_id` = hidden field |
 | **`Lead`** (server) | webhook → CAPI | standard | n/a | **source of truth**; same `event_id` → deduped |
 | **`Schedule`** (server) | Close webhook → CAPI | standard | n/a | lead status → `Booked` |
+| **`DepositPaid`** (server) | Close webhook → CAPI | custom | n/a | lead status → `Deposit Paid`; no value |
 | **`Purchase`** (server) | Close webhook → CAPI | standard | n/a | lead status → `Closed`; value from the opportunity |
 
 Every browser event also lands in `window.dataLayer` with the full
@@ -116,34 +117,15 @@ Same payload and `event_id` on both.
 Set the Meta **AEM** priority on the dataset: Lead › vsl_watch_50 › vsl_play ›
 ViewContent › PageView (adjust once traffic runs).
 
-### Close CRM push (same webhook)
+### Typeform → Close: owned by Make, not this repo
 
-`lib/close.ts`, on when `CLOSE_API_KEY` is set. Runs after the CAPI send, and
-also when CAPI is unconfigured so a missing Meta token never loses a lead.
-Upsert by applicant email: an existing Close lead with that email (Typeform's
-own Close integration, a setter, a repeat applicant) gets the attribution
-fields written onto it and nothing is created; otherwise a lead + contact
-(name, email, phone) is created. Empty values are never written, so an update
-cannot blank a hand-filled field. A retryable Close failure returns 503 and
-Typeform retries; the upsert makes the retry safe.
+Nothing in this codebase writes to Close. Make creates the lead and contact
+from the Typeform submission and fills the attribution fields (Source, Medium,
+Campaign, Ad Set, Ad Name, Campaign ID, Adset ID, Ad ID, Funnel = Typeform)
+from the same hidden fields listed in §3. `CLOSE_API_KEY` here is read-only:
+`lib/close.ts` only GETs the lead and its opportunities for the relay below.
 
-| Close lead field | From hidden field | Written on |
-|---|---|---|
-| Source | `utm_source` | create + update |
-| Medium | `utm_medium` | create + update |
-| Campaign | `utm_campaign` | create + update |
-| Ad Set | `utm_term` | create + update |
-| Ad Name | `utm_content` | create + update |
-| Campaign ID | `campaign_id` | create + update |
-| Adset ID | `adset_id` | create + update |
-| Ad ID | `ad_id` | create + update |
-| Time Lead Came In | `form_response.submitted_at` | create only |
-| Funnel | constant `Typeform` | create only |
-
-Field ids are in `config/tracking.ts` `CLOSE_FIELDS`. The webhook response
-reports `crm: "created" | "updated" | "skipped"` (skipped = no API key).
-
-### Close → CAPI: Schedule and Purchase
+### Close → CAPI: Schedule, DepositPaid, Purchase
 
 `app/api/webhooks/close/route.ts`, fed by a Close webhook subscription on
 `lead.updated` (create it with `npm run close:subscribe`, which prints the
@@ -156,10 +138,17 @@ Only a change of `status_id` matters. The new `status_label` is looked up in
 
 | Close status | CAPI event | `event_id` | value |
 |---|---|---|---|
-| `Booked` | `Schedule` | `schedule_<lead_id>_<close event id>` | none |
-| `Closed` | `Purchase` | `purchase_<lead_id>_<opportunity id>` | from the opportunity |
+| `Booked` | `Schedule` (standard) | `schedule_<lead_id>_<close event id>` | none |
+| `Deposit Paid` | `DepositPaid` (custom) | `depositpaid_<lead_id>_<close event id>` | none; `content_name` qft_coaching, `content_category` high_ticket |
+| `Closed` | `Purchase` (standard) | `purchase_<lead_id>_<opportunity id>` | from the opportunity |
 
 Any other status is acknowledged (200, `skipped: status_not_mapped`) and ignored.
+
+**Funnel gate.** Every relayed event requires the lead's **Funnel** custom
+field (`cf_Ty6gjCnmBnHkfsdyKx1CXGNJUbpjPrh6WJmP6jtDKzN`) to equal `Typeform`,
+compared trimmed and case-insensitively. DM, YouTube and unset-Funnel leads
+skip at info level with `reason: wrong_lead_type`. They never touched this
+site, so Meta must not learn from them.
 
 **Purchase value is read, never constant.** On the status change the route
 fetches the lead's opportunities (`GET /opportunity/?lead_id=`), takes the won
@@ -190,11 +179,13 @@ cp .env.example .env.local   # fill ids; set NEXT_PUBLIC_TRACK_DEBUG=true
 npm run dev
 # console shows [attr] / [pixel] / [track] lines; window.__qfDebug.getAttribution()
 TYPEFORM_WEBHOOK_SECRET=<same as .env.local> npm run webhook:test
-# → 200 {"ok":true,"capi":true,"crm":"created"}
-#   (capi:{ok:false,reason:"missing config"} with no Meta token; crm:"skipped" with no CLOSE_API_KEY)
-CLOSE_WEBHOOK_SIGNATURE_KEY=<hex> npm run close:webhook:test
-# → 200 {"ok":false,"skipped":"missing config"} without CLOSE_API_KEY (signature path verified)
-# → with CLOSE_API_KEY and a real lead_id in the fixture: capi:true event:Purchase, or skipped:no_opportunity_value
+# → 200 {"ok":true,"capi":true}  (or capi:false "missing config" with no Meta token)
+npm test
+# builds, then runs tests/close-webhook.test.mjs: production server + mock Close API.
+# Covers signature, every status mapping, Purchase value selection and skips,
+# the Funnel gate, and that the relay never writes to Close.
+CLOSE_WEBHOOK_SIGNATURE_KEY=<hex> npm run close:webhook:test -- https://apply.quantfarmingteam.io
+# smoke test against a deployment
 ```
 
 Pre-launch: Events Manager → Test Events with `META_TEST_EVENT_CODE`, submit a

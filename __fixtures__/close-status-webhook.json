@@ -5,8 +5,8 @@
     "date_created": "2026-10-23T15:04:11.000000",
     "object_type": "lead",
     "action": "updated",
-    "object_id": "lead_TEST0001",
-    "lead_id": "lead_TEST0001",
+    "object_id": "lead_TYPEFORM",
+    "lead_id": "lead_TYPEFORM",
     "user_id": "user_TEST",
     "changed_fields": ["status_id", "status_label"],
     "previous_data": {
@@ -14,7 +14,7 @@
       "status_label": "Deposit Paid"
     },
     "data": {
-      "id": "lead_TEST0001",
+      "id": "lead_TYPEFORM",
       "status_id": "stat_YWDzhsCC4GNTq2685Rs7fCniiVNp3OEdECO6xxVF9YV",
       "status_label": "Closed",
       "display_name": "Test Applicant"

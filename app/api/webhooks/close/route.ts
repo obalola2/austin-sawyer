@@ -2,7 +2,12 @@
 //
 // Subscribed to lead.updated (scripts/close-subscribe.mjs). Only a change of
 // status_id to a label in CLOSE_STATUS_EVENTS does anything; everything else
-// is acknowledged with 200 and ignored.
+// is acknowledged with 200 and ignored. Every relayed event is gated on the
+// lead's Funnel custom field being "Typeform" (trimmed, case-insensitive):
+// DM and YouTube leads never came through this site and are skipped with
+// reason wrong_lead_type.
+//
+// READ-ONLY against Close. Nothing here writes to the CRM.
 //
 // The signature is verified BEFORE anything else runs. A missing
 // CLOSE_WEBHOOK_SIGNATURE_KEY rejects every request with 401 (fail closed).
@@ -19,7 +24,12 @@
 //
 // No `runtime` / `dynamic` exports: Next 16 Cache Components forbids them.
 
-import { CLOSE_FIELDS, CLOSE_STATUS_EVENTS, PURCHASE_CONTENT } from "@/config/tracking";
+import {
+  CLOSE_FIELDS,
+  CLOSE_FUNNEL_VALUE,
+  CLOSE_STATUS_EVENTS,
+  OFFER_CONTENT,
+} from "@/config/tracking";
 import { getCloseLead, getOpportunityValue, verifyCloseSignature } from "@/lib/close";
 import { normalisePhone, sendCapiEvent, sha256, type CapiEvent } from "@/lib/meta-capi";
 import { siteUrl } from "@/lib/site-url";
@@ -117,6 +127,18 @@ export async function POST(req: Request): Promise<Response> {
     const lead = await getCloseLead(leadId);
     if (!lead) return new Response("lead read failed, retry", { status: 503 });
 
+    const funnel = (lead.custom[CLOSE_FIELDS.funnel] ?? "").trim().toLowerCase();
+    if (funnel !== CLOSE_FUNNEL_VALUE.toLowerCase()) {
+      console.log("[close-webhook] skipped", {
+        reason: "wrong_lead_type",
+        event: eventName,
+        leadId,
+        funnel: lead.custom[CLOSE_FIELDS.funnel] ?? "",
+      });
+      if (closeEventId) rememberEvent(closeEventId);
+      return Response.json({ ok: true, skipped: "wrong_lead_type", funnel: lead.custom[CLOSE_FIELDS.funnel] ?? "" });
+    }
+
     const contact = lead.contacts[0];
     const email = contact?.emails.find((e) => e.email)?.email;
     const phone = normalisePhone(contact?.phones.find((p) => p.phone)?.phone);
@@ -170,12 +192,20 @@ export async function POST(req: Request): Promise<Response> {
         custom_data: {
           value: opp.value,
           currency: opp.currency,
-          ...PURCHASE_CONTENT,
+          ...OFFER_CONTENT,
           close_lead_id: leadId,
           close_opportunity_id: opp.opportunityId,
           close_status: label,
           ...attribution,
         },
+      };
+    } else if (eventName === "DepositPaid") {
+      // Custom event, no value: the deposit amount is not the deal value.
+      event = {
+        ...base,
+        event_name: "DepositPaid",
+        event_id: `depositpaid_${leadId}_${closeEventId || eventTime(ev.date_created)}`,
+        custom_data: { ...OFFER_CONTENT, close_lead_id: leadId, close_status: label, ...attribution },
       };
     } else {
       event = {
