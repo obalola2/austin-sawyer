@@ -167,7 +167,7 @@ export const CLOSE_RELAY_MAX_AGE_SECONDS = 7 * 24 * 60 * 60;
 
 /** content_name on every relayed Schedule. */
 export const CLOSE_SCHEDULE_CONTENT_NAME = "sales_call";
-/** content_name / content_category on DepositPaid and HighTicketPurchase. */
+/** content_name / content_category on DepositPaid and Purchase. */
 export const OFFER_CONTENT = {
   content_name: "qft_coaching",
   content_category: "high_ticket",
@@ -202,9 +202,9 @@ export const CLOSE_LEAD_STATUS_EVENTS: Readonly<Record<string, CloseStatusEvent>
     event: "DepositPaid",
     customData: OFFER_CONTENT,
   },
-  /** Custom name, not Purchase, so the standard Purchase slot stays clean. */
+  /** Standard Purchase: value + currency from the opportunity, offer labels. */
   Closed: {
-    event: "HighTicketPurchase",
+    event: "Purchase",
     customData: OFFER_CONTENT,
     valueFromOpportunity: true,
   },

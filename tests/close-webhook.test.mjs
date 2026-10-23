@@ -188,11 +188,11 @@ describe("preflight (no lead fetch)", () => {
 });
 
 describe("status map", () => {
-  it("Closed → HighTicketPurchase with the WON opportunity's value in units and currency upper-cased", async () => {
+  it("Closed → Purchase (standard) with the WON opportunity's value in units and currency upper-cased", async () => {
     const r = await post(delivery({ status: "Closed" }));
     assert.equal(r.status, 200);
     assert.equal(r.json.ok, true);
-    assert.equal(r.json.capi.event, "HighTicketPurchase");
+    assert.equal(r.json.capi.event, "Purchase");
     assert.equal(r.json.capi.value, 5000); // 500000 cents, won; the 9999 active one is ignored
     assert.equal(r.json.capi.currency, "USD");
     assert.equal(r.json.capi.ok, false); // Meta unconfigured in tests, still 200
@@ -216,7 +216,7 @@ describe("status map", () => {
 describe("event_id: <lead_id>-<EventName>, collapsing repeats", () => {
   it("uses the stored Typeform lead_id when present", async () => {
     const r = await post(delivery({ status: "Closed" }));
-    assert.equal(r.json.capi.event_id, "11111111-2222-4333-8444-555555555555-HighTicketPurchase");
+    assert.equal(r.json.capi.event_id, "11111111-2222-4333-8444-555555555555-Purchase");
   });
   it("falls back to the Close lead id", async () => {
     const r = await post(delivery({ leadId: "lead_NOLEADID", status: "Booked" }));

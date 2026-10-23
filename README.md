@@ -21,6 +21,6 @@ Env vars are set in the Vercel project (`vercel env add <KEY> production`).
 - `app/thank-you`: UX confirmation the popup onSubmit redirects to after the Lead fires; mounts no analytics, fires nothing (docs/TRACKING.md §4)
 - `app/terms`, `app/privacy`: Algo Trades LLC, noindex
 - `app/api/webhooks/typeform`: signed Typeform webhook → Meta CAPI Lead (no Close write; Make owns Typeform → Close)
-- `app/api/webhooks/close`: signed Close webhook on lead status changes, Typeform-funnel leads only: Booked → Schedule, Deposit Paid → DepositPaid, Closed → HighTicketPurchase (value from the opportunity). `lib/close.ts` is read-only
+- `app/api/webhooks/close`: signed Close webhook on lead status changes, Typeform-funnel leads only: Booked → Schedule, Deposit Paid → DepositPaid, Closed → Purchase (value from the opportunity). `lib/close.ts` is read-only
 - `config/tracking.ts`: every event name, hidden field, vendor id
 - `docs/TRACKING.md`: keys, hidden-field list, event map

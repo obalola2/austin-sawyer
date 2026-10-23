@@ -1,7 +1,7 @@
 // Close → Meta Conversions API relay.
 //
 // The Typeform webhook sends Lead when an application lands; this route sends
-// Schedule (call booked), DepositPaid (deposit taken) and HighTicketPurchase
+// Schedule (call booked), DepositPaid (deposit taken) and Purchase
 // (closed, value from the lead's opportunity) when a setter moves the lead in
 // Close. Same sendCapiEvent, action_source system_generated, no
 // event_source_url: none of this happened on a page.

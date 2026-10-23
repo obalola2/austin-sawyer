@@ -29,9 +29,10 @@ describe("Close relay config", () => {
     assert.deepEqual(r.customData, { content_name: "qft_coaching", content_category: "high_ticket" });
     assert.equal(r.valueFromOpportunity, undefined);
   });
-  it("Closed → HighTicketPurchase (never Purchase), value from the opportunity, no constant", () => {
+  it("Closed → Purchase (standard), value from the opportunity, offer labels, no constant", () => {
     const r = CLOSE_LEAD_STATUS_EVENTS.Closed;
-    assert.equal(r.event, "HighTicketPurchase");
+    assert.equal(r.event, "Purchase");
+    assert.deepEqual(r.customData, { content_name: "qft_coaching", content_category: "high_ticket" });
     assert.equal(r.valueFromOpportunity, true);
     assert.equal("value" in (r.customData ?? {}), false);
   });

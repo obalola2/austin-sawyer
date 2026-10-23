@@ -88,7 +88,7 @@ into CAPI `fn` / `ln` for better match quality.
 | **`Lead`** (server) | webhook → CAPI | standard | n/a | **source of truth**; same `event_id` → deduped |
 | **`Schedule`** (server) | Close webhook → CAPI | standard | n/a | lead status → `Booked`; `content_name: sales_call` |
 | **`DepositPaid`** (server) | Close webhook → CAPI | custom | n/a | lead status → `Deposit Paid`; no value |
-| **`HighTicketPurchase`** (server) | Close webhook → CAPI | custom | n/a | lead status → `Closed`; value from the opportunity |
+| **`Purchase`** (server) | Close webhook → CAPI | standard | n/a | lead status → `Closed`; value from the opportunity |
 
 Every browser event also lands in `window.dataLayer` with the full
 attribution payload merged in.
@@ -125,7 +125,7 @@ Campaign, Ad Set, Ad Name, Campaign ID, Adset ID, Ad ID, Funnel = Typeform)
 from the same hidden fields listed in §3. `CLOSE_API_KEY` here is read-only:
 `lib/close.ts` only GETs the lead and its opportunities for the relay below.
 
-### Close → CAPI: Schedule, DepositPaid, HighTicketPurchase
+### Close → CAPI: Schedule, DepositPaid, Purchase
 
 `app/api/webhooks/close/route.ts` + `lib/close.ts` (pure decision + read-only
 Close fetches). Same shape as caleb-lp's relay, with one deliberate difference:
@@ -164,7 +164,7 @@ header, non-hex or odd-length key → 401 for everything.
 |---|---|---|
 | `Booked` | `Schedule` (standard) | `content_name: sales_call` |
 | `Deposit Paid` | `DepositPaid` (custom) | `content_name: qft_coaching`, `content_category: high_ticket`, no value |
-| `Closed` | `HighTicketPurchase` (custom, not `Purchase`) | offer labels + `value`, `currency` from the opportunity |
+| `Closed` | `Purchase` (standard) | offer labels + `value`, `currency` from the opportunity |
 
 Every event also carries `close_lead_id`, `close_status`, `lead_id` and the
 attribution read back off the lead (Source, Medium, Campaign, Ad Set, Ad Name,
@@ -180,7 +180,7 @@ fields Make writes. `fbc` is rebuilt as `fb.1.<event ms>.<fbclid>` when only
 `fbclid` is stored. Primary contact = the first contact WITH an email, else the
 first contact.
 
-**HighTicketPurchase value.** `GET /opportunity/?lead_id=`: the won opportunity
+**Purchase value.** `GET /opportunity/?lead_id=`: the won opportunity
 (latest `date_won`), else the most recently updated one; cents → units;
 `value_currency` upper-cased. No opportunity, or value 0 / empty → skipped at
 info level with `no_opportunity_value`. A purchase with value 0 is never sent.
