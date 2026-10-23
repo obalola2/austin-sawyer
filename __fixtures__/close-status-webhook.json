@@ -1,0 +1,23 @@
+{
+  "subscription_id": "whsub_TEST",
+  "event": {
+    "id": "ev_TESTCLOSED0001",
+    "date_created": "2026-10-23T15:04:11.000000",
+    "object_type": "lead",
+    "action": "updated",
+    "object_id": "lead_TEST0001",
+    "lead_id": "lead_TEST0001",
+    "user_id": "user_TEST",
+    "changed_fields": ["status_id", "status_label"],
+    "previous_data": {
+      "status_id": "stat_16m1rHHLePPbFtVD7aY7btmj7SH2ATJzwJ3IWm527Rh",
+      "status_label": "Deposit Paid"
+    },
+    "data": {
+      "id": "lead_TEST0001",
+      "status_id": "stat_YWDzhsCC4GNTq2685Rs7fCniiVNp3OEdECO6xxVF9YV",
+      "status_label": "Closed",
+      "display_name": "Test Applicant"
+    }
+  }
+}

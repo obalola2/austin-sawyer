@@ -36,6 +36,8 @@ export type CapiEvent = {
   event_id: string;
   event_time?: number;
   event_source_url?: string;
+  /** Default "website". Close-driven Schedule/Purchase send "system_generated". */
+  action_source?: "website" | "system_generated" | "phone_call" | "other";
   user_data: {
     em?: string[];
     ph?: string[];
@@ -75,7 +77,7 @@ export async function sendCapiEvent(event: CapiEvent): Promise<CapiResult> {
     event_name: event.event_name,
     event_time: event.event_time ?? Math.floor(Date.now() / 1000),
     event_id: event.event_id, // ← dedupes against the browser pixel
-    action_source: "website",
+    action_source: event.action_source ?? "website",
     user_data,
   };
   if (event.event_source_url) payload.event_source_url = event.event_source_url;

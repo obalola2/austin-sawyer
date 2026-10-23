@@ -21,6 +21,7 @@ Config lives in `config/tracking.ts`. Nothing else reads env for tracking.
 | `NEXT_PUBLIC_TYPEFORM_ID` | form.typeform.com/to/**id** | public |
 | `TYPEFORM_WEBHOOK_SECRET` | Typeform → Connect → Webhooks | **server only** |
 | `CLOSE_API_KEY` | Close → Settings → Developer → API Keys | **server only** |
+| `CLOSE_WEBHOOK_SIGNATURE_KEY` | printed once by `npm run close:subscribe` | **server only** |
 | `NEXT_PUBLIC_VIDALYTICS_ID` | embed snippet `vidalytics_embed_{ID}` | public |
 | `NEXT_PUBLIC_VIDALYTICS_ACCOUNT_ID` | embed snippet `/embeds/{ACCOUNT}/{ID}/` | public |
 | `NEXT_PUBLIC_SITE_URL` | `https://apply.quantfarmingteam.io` | public + server |
@@ -85,6 +86,8 @@ into CAPI `fn` / `ln` for better match quality.
 | `application_start` | `/` | custom | ✓ | Typeform popup `onReady` |
 | **`Lead`** | `/` popup `onSubmit` | standard | ✓ | browser half, immediate; `event_id` = hidden field |
 | **`Lead`** (server) | webhook → CAPI | standard | n/a | **source of truth**; same `event_id` → deduped |
+| **`Schedule`** (server) | Close webhook → CAPI | standard | n/a | lead status → `Booked` |
+| **`Purchase`** (server) | Close webhook → CAPI | standard | n/a | lead status → `Closed`; value from the opportunity |
 
 Every browser event also lands in `window.dataLayer` with the full
 attribution payload merged in.
@@ -140,6 +143,46 @@ Typeform retries; the upsert makes the retry safe.
 Field ids are in `config/tracking.ts` `CLOSE_FIELDS`. The webhook response
 reports `crm: "created" | "updated" | "skipped"` (skipped = no API key).
 
+### Close → CAPI: Schedule and Purchase
+
+`app/api/webhooks/close/route.ts`, fed by a Close webhook subscription on
+`lead.updated` (create it with `npm run close:subscribe`, which prints the
+`signature_key` once). Signature is `close-sig-hash` = hex HMAC-SHA256 of
+`close-sig-timestamp + body`, keyed with the hex-decoded `signature_key`.
+Missing key → 401 for everything.
+
+Only a change of `status_id` matters. The new `status_label` is looked up in
+`config/tracking.ts` `CLOSE_STATUS_EVENTS`:
+
+| Close status | CAPI event | `event_id` | value |
+|---|---|---|---|
+| `Booked` | `Schedule` | `schedule_<lead_id>_<close event id>` | none |
+| `Closed` | `Purchase` | `purchase_<lead_id>_<opportunity id>` | from the opportunity |
+
+Any other status is acknowledged (200, `skipped: status_not_mapped`) and ignored.
+
+**Purchase value is read, never constant.** On the status change the route
+fetches the lead's opportunities (`GET /opportunity/?lead_id=`), takes the won
+one (latest `date_won`), else the most recently updated one, and sends its
+`value` (Close stores cents, sent as units) and `value_currency`. If the lead
+has no opportunity, or the value is 0 or empty, the Purchase is **skipped at
+info level** with `reason: no_opportunity_value`. A Purchase with value 0 is
+never sent. `custom_data` carries `value`, `currency`, `content_name:
+qft_coaching`, `content_category: high_ticket`, the Close lead and opportunity
+ids, and the attribution fields read back off the lead (Source, Medium,
+Campaign, Ad Set, Ad Name, Campaign ID, Adset ID, Ad ID).
+
+Match keys come from the lead's first contact: hashed email, phone, first and
+last name. `action_source` is `system_generated` (a CRM change, not a browser
+event). Neither `fbp`/`fbc` nor the Typeform `lead_id` are stored on the Close
+lead today, so those keys are absent on downstream events.
+
+Retry posture: Close retries non-2xx with backoff for up to 72h and pauses the
+subscription after 3 days of total failure. A retryable CAPI or Close-read
+failure returns 503; the `event_id` scheme above makes every retry a no-op in
+Meta. Non-retryable failures return 200 so one bad lead cannot wedge the
+subscription.
+
 ## 5. Local check
 
 ```bash
@@ -149,6 +192,9 @@ npm run dev
 TYPEFORM_WEBHOOK_SECRET=<same as .env.local> npm run webhook:test
 # → 200 {"ok":true,"capi":true,"crm":"created"}
 #   (capi:{ok:false,reason:"missing config"} with no Meta token; crm:"skipped" with no CLOSE_API_KEY)
+CLOSE_WEBHOOK_SIGNATURE_KEY=<hex> npm run close:webhook:test
+# → 200 {"ok":false,"skipped":"missing config"} without CLOSE_API_KEY (signature path verified)
+# → with CLOSE_API_KEY and a real lead_id in the fixture: capi:true event:Purchase, or skipped:no_opportunity_value
 ```
 
 Pre-launch: Events Manager → Test Events with `META_TEST_EVENT_CODE`, submit a

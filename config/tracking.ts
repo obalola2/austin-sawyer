@@ -122,3 +122,23 @@ export const CLOSE_FIELDS = {
 } as const;
 
 export const CLOSE_FUNNEL_VALUE = "Typeform";
+
+/* ── Close → CAPI downstream events ──────────────────────────────────────── */
+
+/**
+ * Close lead status label → Meta standard event, relayed by
+ * app/api/webhooks/close/route.ts on a lead status change. Labels are matched
+ * exactly as Close shows them. A status missing here is ignored (200).
+ *
+ * Purchase value is NEVER a constant: it is read from the lead's opportunity
+ * (lib/close.ts getOpportunityValue). No opportunity, or value 0 → no Purchase.
+ */
+export const CLOSE_STATUS_EVENTS: Readonly<Record<string, "Schedule" | "Purchase">> = {
+  Booked: "Schedule",
+  Closed: "Purchase",
+};
+
+export const PURCHASE_CONTENT = {
+  content_name: "qft_coaching",
+  content_category: "high_ticket",
+} as const;
