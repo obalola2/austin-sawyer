@@ -100,15 +100,47 @@ export type HiddenField = (typeof HIDDEN_FIELDS)[number];
 /** Closed union: a typo here would open an unwatched bucket in reporting. */
 export type CtaSource = "hero";
 
-/* ── Close CRM ───────────────────────────────────────────────────────────── */
+/* ── Close CRM: what the Close → Meta relay keys on ─────────────────────── */
 
 /**
- * Close lead custom fields, by id (Quant Farming Team org). READ by the
- * Close → CAPI relay: attribution is passed through on downstream events and
- * `funnel` gates which leads are relayed at all. Nothing here writes to Close;
- * Typeform → Close is owned by Make. A renamed field keeps its id.
+ * Nothing in this repo writes to Close. Typeform → Close is owned by Make.
+ * CLOSE_API_KEY (server only, read in app/api/webhooks/close/route.ts) is
+ * used to GET the lead and its opportunities. The signature key is read there
+ * too. This file is imported by client components: no secrets here.
+ *
+ * scripts/close-webhook-register.mjs imports CLOSE_WEBHOOK_EVENTS from this
+ * file directly (Node strips the types), so the subscription Close holds and
+ * the (object_type, action) pairs the route accepts are ONE list.
+ */
+
+/**
+ * The events the subscription is created with, and the only ones the route
+ * acts on. A status change is its own object type in Close, an activity
+ * created once per transition carrying old/new status labels. Subscribing to
+ * lead:updated instead would deliver every edit to every lead.
+ */
+export const CLOSE_WEBHOOK_EVENTS = [
+  { object_type: "activity.lead_status_change", action: "created" },
+  { object_type: "activity.opportunity_status_change", action: "created" },
+] as const;
+
+/**
+ * Lead custom fields the relay READS, by id (Quant Farming Team org). Close
+ * returns them as top-level `custom.<cf_id>` keys. A renamed field keeps its
+ * id; a recreated one gets a new id and reads as absent.
  */
 export const CLOSE_FIELDS = {
+  /** "Funnel" (choices: DMs | Typeform | YouTube). THE filter, see CLOSE_FUNNEL_VALUE. */
+  funnel: "cf_Ty6gjCnmBnHkfsdyKx1CXGNJUbpjPrh6WJmP6jtDKzN",
+  /** Meta click identity, written by Make from the Typeform hidden fields. */
+  fbc: "cf_lx4Pi6rYoLqnrg9hmcQ6q4JLZPfdP9ijR4yqpo0WrkZ",
+  fbp: "cf_Dqs8GevJafl4F42updS1RJmQhS1gE3EYqi5EUFjlmGG",
+  fbclid: "cf_P7woY9UCjOyGaXc9rVW3eqRDAmbzWzDmGZLd1HhjhlV",
+  /** Our first-touch lead_id hidden field. Keys the relay event_id. */
+  leadId: "cf_CkOuoSnFuSWK5xQTI5JB0UUgSHQkCMTGSaJ0pIOjvlG",
+  /** The page-load event_id the browser Lead carried. Logged, never reused. */
+  eventId: "cf_kcmZB2PH2Pf5FUmUzfkGNbesjYGBF7ebBznINcQ63O8",
+  /** Attribution, passed through on custom_data. */
   source: "cf_T9yEhFpjy5emHa9gF9jvHJzFw5Z84nE5sfLqEywnECo", // Source       (utm_source)
   medium: "cf_qkrvobNidbAZR4yZFccyBaaT9iwyYdOKet5WDggMblE", // Medium       (utm_medium)
   campaign: "cf_PFtCkuX0vAZvXJiEHITnhAXpUZOubBgCWMsA6BHCRwW", // Campaign     (utm_campaign)
@@ -117,37 +149,70 @@ export const CLOSE_FIELDS = {
   campaignId: "cf_Sj6GA4JQmyqbFZmo5LUYGp4VStMv5EoKA1SSZ05i5As", // Campaign ID
   adsetId: "cf_K2Vp2IEcoNdqeIphdjkpA0Wbruocr9jHIUAxENUd63C", // Adset ID
   adId: "cf_fpYIElGU3sFvZS0FHrQjvS1Itphk4ujcQmAnq6ijLsA", // Ad ID
-  funnel: "cf_Ty6gjCnmBnHkfsdyKx1CXGNJUbpjPrh6WJmP6jtDKzN", // Funnel (choices: DMs | Typeform | YouTube)
 } as const;
 
 /**
- * Only leads whose Funnel is this value are relayed to Meta. Compared trimmed
- * and case-insensitively. Anything else skips with reason wrong_lead_type.
+ * THE FILTER, one condition: only leads whose Funnel is this value are relayed,
+ * compared trimmed and case-insensitively. A DM or YouTube lead never saw the
+ * pixel. Anything else skips with reason wrong_lead_type.
  */
 export const CLOSE_FUNNEL_VALUE = "Typeform";
 
-/* ── Close → CAPI downstream events ──────────────────────────────────────── */
-
 /**
- * Close lead status label → Meta standard event, relayed by
- * app/api/webhooks/close/route.ts on a lead status change. Labels are matched
- * exactly as Close shows them. A status missing here is ignored (200).
- *
- * Every relayed event is gated on the lead's Funnel === CLOSE_FUNNEL_VALUE.
- *
- * Purchase value is NEVER a constant: it is read from the lead's opportunity
- * (lib/close.ts getOpportunityValue). No opportunity, or value 0 → no Purchase.
+ * A status change older than this is NOT relayed (skip: stale). Meta rejects
+ * event_time more than 7 days back, and a backfill of old closes would land
+ * as fresh conversions on whatever ad runs this week.
  */
-export type CloseRelayEvent = "Schedule" | "DepositPaid" | "Purchase";
+export const CLOSE_RELAY_MAX_AGE_SECONDS = 7 * 24 * 60 * 60;
 
-export const CLOSE_STATUS_EVENTS: Readonly<Record<string, CloseRelayEvent>> = {
-  Booked: "Schedule",
-  "Deposit Paid": "DepositPaid", // custom event, no value
-  Closed: "Purchase",
-};
-
-/** content_* on DepositPaid and Purchase. */
+/** content_name on every relayed Schedule. */
+export const CLOSE_SCHEDULE_CONTENT_NAME = "sales_call";
+/** content_name / content_category on DepositPaid and HighTicketPurchase. */
 export const OFFER_CONTENT = {
   content_name: "qft_coaching",
   content_category: "high_ticket",
 } as const;
+
+export type CloseStatusEvent = {
+  /** A Meta event name, standard or custom; the sender passes either through verbatim. */
+  event: string;
+  /** Static custom_data for the event. The sender drops empties. */
+  customData?: Readonly<Record<string, string | number>>;
+  /**
+   * Read value + currency from the lead's OPPORTUNITY via the Close API: won
+   * one first (latest date_won), else most recently updated. Cents → units.
+   * No opportunity, or value 0 / empty → the event is SKIPPED
+   * (no_opportunity_value). Never a constant, never 0.
+   */
+  valueFromOpportunity?: boolean;
+};
+
+/**
+ * LEAD status label → Meta event. Matched on the label Close puts in
+ * new_status_label, exactly as spelled in the CRM. Unmapped labels skip.
+ * Every relayed event is also gated on Funnel === CLOSE_FUNNEL_VALUE.
+ */
+export const CLOSE_LEAD_STATUS_EVENTS: Readonly<Record<string, CloseStatusEvent>> = {
+  Booked: {
+    event: "Schedule",
+    customData: { content_name: CLOSE_SCHEDULE_CONTENT_NAME },
+  },
+  /** A deposit is not the deal: its own custom name, the offer labels, NO value. */
+  "Deposit Paid": {
+    event: "DepositPaid",
+    customData: OFFER_CONTENT,
+  },
+  /** Custom name, not Purchase, so the standard Purchase slot stays clean. */
+  Closed: {
+    event: "HighTicketPurchase",
+    customData: OFFER_CONTENT,
+    valueFromOpportunity: true,
+  },
+};
+
+/**
+ * OPPORTUNITY status label → Meta event. EMPTY on purpose: the subscription
+ * delivers activity.opportunity_status_change and every one is skipped as
+ * unmapped_status until a row is added here.
+ */
+export const CLOSE_OPPORTUNITY_STATUS_EVENTS: Readonly<Record<string, CloseStatusEvent>> = {};

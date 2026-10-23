@@ -1,0 +1,51 @@
+// Contract test on the shipped Close mapping in config/tracking.ts.
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import {
+  CLOSE_FIELDS,
+  CLOSE_FUNNEL_VALUE,
+  CLOSE_LEAD_STATUS_EVENTS,
+  CLOSE_OPPORTUNITY_STATUS_EVENTS,
+  CLOSE_RELAY_MAX_AGE_SECONDS,
+  CLOSE_WEBHOOK_EVENTS,
+} from "../config/tracking.ts";
+
+describe("Close relay config", () => {
+  it("subscribes to the two status-change activities and nothing else", () => {
+    assert.deepEqual(CLOSE_WEBHOOK_EVENTS.map((e) => `${e.object_type}:${e.action}`), [
+      "activity.lead_status_change:created",
+      "activity.opportunity_status_change:created",
+    ]);
+  });
+  it("lead statuses: Booked, Deposit Paid, Closed, and nothing else", () => {
+    assert.deepEqual(Object.keys(CLOSE_LEAD_STATUS_EVENTS).sort(), ["Booked", "Closed", "Deposit Paid"]);
+  });
+  it("Booked → Schedule with content_name sales_call", () => {
+    assert.deepEqual(CLOSE_LEAD_STATUS_EVENTS.Booked, { event: "Schedule", customData: { content_name: "sales_call" } });
+  });
+  it("Deposit Paid → DepositPaid, offer labels, no value", () => {
+    const r = CLOSE_LEAD_STATUS_EVENTS["Deposit Paid"];
+    assert.equal(r.event, "DepositPaid");
+    assert.deepEqual(r.customData, { content_name: "qft_coaching", content_category: "high_ticket" });
+    assert.equal(r.valueFromOpportunity, undefined);
+  });
+  it("Closed → HighTicketPurchase (never Purchase), value from the opportunity, no constant", () => {
+    const r = CLOSE_LEAD_STATUS_EVENTS.Closed;
+    assert.equal(r.event, "HighTicketPurchase");
+    assert.equal(r.valueFromOpportunity, true);
+    assert.equal("value" in (r.customData ?? {}), false);
+  });
+  it("the opportunity table is empty", () => assert.deepEqual(CLOSE_OPPORTUNITY_STATUS_EVENTS, {}));
+  it("every field id is a cf_ id and the verified Meta-identity ids are present", () => {
+    for (const v of Object.values(CLOSE_FIELDS)) assert.match(v, /^cf_[A-Za-z0-9]+$/);
+    assert.equal(CLOSE_FIELDS.fbc, "cf_lx4Pi6rYoLqnrg9hmcQ6q4JLZPfdP9ijR4yqpo0WrkZ");
+    assert.equal(CLOSE_FIELDS.fbp, "cf_Dqs8GevJafl4F42updS1RJmQhS1gE3EYqi5EUFjlmGG");
+    assert.equal(CLOSE_FIELDS.fbclid, "cf_P7woY9UCjOyGaXc9rVW3eqRDAmbzWzDmGZLd1HhjhlV");
+    assert.equal(CLOSE_FIELDS.leadId, "cf_CkOuoSnFuSWK5xQTI5JB0UUgSHQkCMTGSaJ0pIOjvlG");
+    assert.equal(CLOSE_FIELDS.eventId, "cf_kcmZB2PH2Pf5FUmUzfkGNbesjYGBF7ebBznINcQ63O8");
+  });
+  it("the filter is Funnel = Typeform and the cutoff is 7 days", () => {
+    assert.equal(CLOSE_FUNNEL_VALUE, "Typeform");
+    assert.equal(CLOSE_RELAY_MAX_AGE_SECONDS, 7 * 24 * 3600);
+  });
+});

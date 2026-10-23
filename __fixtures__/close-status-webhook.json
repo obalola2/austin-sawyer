@@ -1,23 +1,33 @@
 {
-  "subscription_id": "whsub_TEST",
   "event": {
     "id": "ev_TESTCLOSED0001",
-    "date_created": "2026-10-23T15:04:11.000000",
-    "object_type": "lead",
-    "action": "updated",
-    "object_id": "lead_TYPEFORM",
+    "date_created": "2026-10-23T15:04:05.123000",
+    "date_updated": "2026-10-23T15:04:05.123000",
+    "organization_id": "orga_test",
+    "user_id": "user_setter",
+    "request_id": "req_test",
+    "object_type": "activity.lead_status_change",
+    "object_id": "acti_statuschange1",
     "lead_id": "lead_TYPEFORM",
-    "user_id": "user_TEST",
-    "changed_fields": ["status_id", "status_label"],
-    "previous_data": {
-      "status_id": "stat_16m1rHHLePPbFtVD7aY7btmj7SH2ATJzwJ3IWm527Rh",
-      "status_label": "Deposit Paid"
-    },
+    "action": "created",
+    "changed_fields": [],
+    "previous_data": {},
     "data": {
-      "id": "lead_TYPEFORM",
-      "status_id": "stat_YWDzhsCC4GNTq2685Rs7fCniiVNp3OEdECO6xxVF9YV",
-      "status_label": "Closed",
-      "display_name": "Test Applicant"
-    }
-  }
+      "_type": "LeadStatusChange",
+      "id": "acti_statuschange1",
+      "lead_id": "lead_TYPEFORM",
+      "contact_id": null,
+      "old_status_id": "stat_16m1rHHLePPbFtVD7aY7btmj7SH2ATJzwJ3IWm527Rh",
+      "old_status_label": "Deposit Paid",
+      "new_status_id": "stat_YWDzhsCC4GNTq2685Rs7fCniiVNp3OEdECO6xxVF9YV",
+      "new_status_label": "Closed",
+      "date_created": "2026-10-23T15:04:05.123000+00:00",
+      "date_updated": "2026-10-23T15:04:05.123000+00:00",
+      "activity_at": "2026-10-23T15:04:05.123000+00:00",
+      "user_id": "user_setter",
+      "organization_id": "orga_test"
+    },
+    "meta": { "request_method": "PUT", "request_path": "/api/v1/lead/lead_TYPEFORM/" }
+  },
+  "subscription_id": "whsub_test"
 }

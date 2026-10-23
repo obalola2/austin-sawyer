@@ -21,7 +21,7 @@ Config lives in `config/tracking.ts`. Nothing else reads env for tracking.
 | `NEXT_PUBLIC_TYPEFORM_ID` | form.typeform.com/to/**id** | public |
 | `TYPEFORM_WEBHOOK_SECRET` | Typeform → Connect → Webhooks | **server only** |
 | `CLOSE_API_KEY` | Close → Settings → Developer → API Keys | **server only** |
-| `CLOSE_WEBHOOK_SIGNATURE_KEY` | printed once by `npm run close:subscribe` | **server only** |
+| `CLOSE_WEBHOOK_SIGNATURE_KEY` | printed once by `npm run close:register` | **server only** |
 | `NEXT_PUBLIC_VIDALYTICS_ID` | embed snippet `vidalytics_embed_{ID}` | public |
 | `NEXT_PUBLIC_VIDALYTICS_ACCOUNT_ID` | embed snippet `/embeds/{ACCOUNT}/{ID}/` | public |
 | `NEXT_PUBLIC_SITE_URL` | `https://apply.quantfarmingteam.io` | public + server |
@@ -86,9 +86,9 @@ into CAPI `fn` / `ln` for better match quality.
 | `application_start` | `/` | custom | ✓ | Typeform popup `onReady` |
 | **`Lead`** | `/` popup `onSubmit` | standard | ✓ | browser half, immediate; `event_id` = hidden field |
 | **`Lead`** (server) | webhook → CAPI | standard | n/a | **source of truth**; same `event_id` → deduped |
-| **`Schedule`** (server) | Close webhook → CAPI | standard | n/a | lead status → `Booked` |
+| **`Schedule`** (server) | Close webhook → CAPI | standard | n/a | lead status → `Booked`; `content_name: sales_call` |
 | **`DepositPaid`** (server) | Close webhook → CAPI | custom | n/a | lead status → `Deposit Paid`; no value |
-| **`Purchase`** (server) | Close webhook → CAPI | standard | n/a | lead status → `Closed`; value from the opportunity |
+| **`HighTicketPurchase`** (server) | Close webhook → CAPI | custom | n/a | lead status → `Closed`; value from the opportunity |
 
 Every browser event also lands in `window.dataLayer` with the full
 attribution payload merged in.
@@ -125,52 +125,79 @@ Campaign, Ad Set, Ad Name, Campaign ID, Adset ID, Ad ID, Funnel = Typeform)
 from the same hidden fields listed in §3. `CLOSE_API_KEY` here is read-only:
 `lib/close.ts` only GETs the lead and its opportunities for the relay below.
 
-### Close → CAPI: Schedule, DepositPaid, Purchase
+### Close → CAPI: Schedule, DepositPaid, HighTicketPurchase
 
-`app/api/webhooks/close/route.ts`, fed by a Close webhook subscription on
-`lead.updated` (create it with `npm run close:subscribe`, which prints the
-`signature_key` once). Signature is `close-sig-hash` = hex HMAC-SHA256 of
-`close-sig-timestamp + body`, keyed with the hex-decoded `signature_key`.
-Missing key → 401 for everything.
+`app/api/webhooks/close/route.ts` + `lib/close.ts` (pure decision + read-only
+Close fetches). Same shape as caleb-lp's relay, with one deliberate difference:
+the purchase value is read from the opportunity, never a constant.
 
-Only a change of `status_id` matters. The new `status_label` is looked up in
-`config/tracking.ts` `CLOSE_STATUS_EVENTS`:
+**Subscription.** `CLOSE_WEBHOOK_EVENTS` in `config/tracking.ts`:
+`activity.lead_status_change:created` and
+`activity.opportunity_status_change:created`. A status change is its own object
+type in Close, created once per transition with `old_status_label` →
+`new_status_label`; `lead:updated` would deliver every edit. The register
+script imports the same constant, so the subscription and the route cannot
+drift. Create it with `npm run close:register` (loads `.env.local`, needs
+`CLOSE_API_KEY` and an https `SITE_URL`; `--list`, `--delete <id>`,
+`--fields`; refuses a duplicate URL unless `--force`). It prints the
+`signature_key` once.
 
-| Close status | CAPI event | `event_id` | value |
-|---|---|---|---|
-| `Booked` | `Schedule` (standard) | `schedule_<lead_id>_<close event id>` | none |
-| `Deposit Paid` | `DepositPaid` (custom) | `depositpaid_<lead_id>_<close event id>` | none; `content_name` qft_coaching, `content_category` high_ticket |
-| `Closed` | `Purchase` (standard) | `purchase_<lead_id>_<opportunity id>` | from the opportunity |
+**Signature.** `close-sig-hash` = hex HMAC-SHA256 of `close-sig-timestamp +
+body`, keyed with the hex-DECODED `signature_key`. Missing key, missing
+header, non-hex or odd-length key → 401 for everything.
 
-Any other status is acknowledged (200, `skipped: status_not_mapped`) and ignored.
+**Decision, in order** (`preflight()` then `planRelay()`, both pure):
 
-**Funnel gate.** Every relayed event requires the lead's **Funnel** custom
-field (`cf_Ty6gjCnmBnHkfsdyKx1CXGNJUbpjPrh6WJmP6jtDKzN`) to equal `Typeform`,
-compared trimmed and case-insensitively. DM, YouTube and unset-Funnel leads
-skip at info level with `reason: wrong_lead_type`. They never touched this
-site, so Meta must not learn from them.
+1. Subscribed `(object_type, action)`? else `unsubscribed_event`.
+2. A lead id? else `no_lead_id`. A `new_status_label`? else `no_status_label`.
+3. Label in `CLOSE_LEAD_STATUS_EVENTS` (or the opportunity table, empty today)?
+   else `unmapped_status`. Nothing above costs an API call.
+4. Fetch the lead (`GET /lead/{id}/`).
+5. Funnel = `Typeform`, trimmed, case-insensitive? else `wrong_lead_type`
+   (DM and YouTube leads never saw the pixel).
+6. `event_time` = the activity's `date_updated` / `date_created`, naive
+   timestamps parsed as UTC. Unparseable → `no_event_time`. Older than 7 days →
+   `stale`. Never rewritten to now.
+7. Build the event.
 
-**Purchase value is read, never constant.** On the status change the route
-fetches the lead's opportunities (`GET /opportunity/?lead_id=`), takes the won
-one (latest `date_won`), else the most recently updated one, and sends its
-`value` (Close stores cents, sent as units) and `value_currency`. If the lead
-has no opportunity, or the value is 0 or empty, the Purchase is **skipped at
-info level** with `reason: no_opportunity_value`. A Purchase with value 0 is
-never sent. `custom_data` carries `value`, `currency`, `content_name:
-qft_coaching`, `content_category: high_ticket`, the Close lead and opportunity
-ids, and the attribution fields read back off the lead (Source, Medium,
-Campaign, Ad Set, Ad Name, Campaign ID, Adset ID, Ad ID).
+| Close status | CAPI event | custom_data |
+|---|---|---|
+| `Booked` | `Schedule` (standard) | `content_name: sales_call` |
+| `Deposit Paid` | `DepositPaid` (custom) | `content_name: qft_coaching`, `content_category: high_ticket`, no value |
+| `Closed` | `HighTicketPurchase` (custom, not `Purchase`) | offer labels + `value`, `currency` from the opportunity |
 
-Match keys come from the lead's first contact: hashed email, phone, first and
-last name. `action_source` is `system_generated` (a CRM change, not a browser
-event). Neither `fbp`/`fbc` nor the Typeform `lead_id` are stored on the Close
-lead today, so those keys are absent on downstream events.
+Every event also carries `close_lead_id`, `close_status`, `lead_id` and the
+attribution read back off the lead (Source, Medium, Campaign, Ad Set, Ad Name,
+Campaign ID, Adset ID, Ad ID).
 
-Retry posture: Close retries non-2xx with backoff for up to 72h and pauses the
-subscription after 3 days of total failure. A retryable CAPI or Close-read
-failure returns 503; the `event_id` scheme above makes every retry a no-op in
-Meta. Non-retryable failures return 200 so one bad lead cannot wedge the
-subscription.
+**event_id** = `<stored Typeform lead_id, else Close lead id>-<EventName>` for
+every event, so a status set, unset and set again, or a re-delivered webhook,
+is ONE conversion. `action_source: system_generated`, no `event_source_url`.
+
+**Match keys** from the lead: hashed email and phone, first and last name
+(split from the primary contact's name), `fbp` and `fbc` from the Close custom
+fields Make writes. `fbc` is rebuilt as `fb.1.<event ms>.<fbclid>` when only
+`fbclid` is stored. Primary contact = the first contact WITH an email, else the
+first contact.
+
+**HighTicketPurchase value.** `GET /opportunity/?lead_id=`: the won opportunity
+(latest `date_won`), else the most recently updated one; cents → units;
+`value_currency` upper-cased. No opportunity, or value 0 / empty → skipped at
+info level with `no_opportunity_value`. A purchase with value 0 is never sent.
+
+**HTTP status is a retry instruction.** Close retries non-2xx with backoff for
+72h and pauses the subscription after 3 days of total failure.
+
+| Status | When |
+|---|---|
+| 401 | bad or missing signature, or the key is unset |
+| 400 | authenticated but unparseable JSON |
+| 503 | the Close lead or opportunity read was 5xx / 429 / network. The Close event id is forgotten so the retry is processed. |
+| 200 | everything decided: every skip above, a sent event, a Meta failure (`capi.ok: false`), Close 4xx (`lead_fetch_failed`, `opportunity_fetch_failed`), `no_api_key`, unhandled error |
+
+The duplicate ledger (Close event id, per instance) is written BEFORE the lead
+fetch so a fast re-delivery is a `duplicate`; it is cleared on a transient
+fetch failure.
 
 ## 5. Local check
 
@@ -181,11 +208,13 @@ npm run dev
 TYPEFORM_WEBHOOK_SECRET=<same as .env.local> npm run webhook:test
 # → 200 {"ok":true,"capi":true}  (or capi:false "missing config" with no Meta token)
 npm test
-# builds, then runs tests/close-webhook.test.mjs: production server + mock Close API.
-# Covers signature, every status mapping, Purchase value selection and skips,
-# the Funnel gate, and that the relay never writes to Close.
+# builds, then runs tests/: production server + mock Close API (close-webhook.test.mjs)
+# and the config contract (close-config.test.mjs). Covers signature incl. odd-length
+# key, every preflight skip, the status map, event_id collapsing, match keys and fbc
+# rebuild, opportunity value and skips, the Funnel gate, UTC event_time and the 7-day
+# cutoff, every HTTP status, and that the relay never writes to Close.
 CLOSE_WEBHOOK_SIGNATURE_KEY=<hex> npm run close:webhook:test -- https://apply.quantfarmingteam.io
-# smoke test against a deployment
+# smoke test against a deployment (expects skipped:stale or lead_fetch_failed: signature + routing proven)
 ```
 
 Pre-launch: Events Manager → Test Events with `META_TEST_EVENT_CODE`, submit a

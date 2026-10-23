@@ -1,9 +1,10 @@
-// Signs the Close fixture with CLOSE_WEBHOOK_SIGNATURE_KEY (hex) and POSTs it
-// to the local Close webhook. Usage:
-//   CLOSE_WEBHOOK_SIGNATURE_KEY=<hex> npm run close:webhook:test [-- http://localhost:3000]
-// Smoke test for a deployed URL. With CLOSE_API_KEY unset the route answers
-// {"ok":false,"skipped":"missing config"}. The full relay logic is covered by
+// Smoke test for a DEPLOYED route: signs the Close fixture with
+// CLOSE_WEBHOOK_SIGNATURE_KEY (hex) and POSTs it. The fixture's date is fixed,
+// so against a real deployment the expected answer is {"ok":true,"skipped":"stale"}
+// once it is more than 7 days old, or lead_fetch_failed (the lead id is fake).
+// That proves signature + routing. The relay logic itself is covered by
 // `npm test` (tests/close-webhook.test.mjs) against a mock Close API.
+//   CLOSE_WEBHOOK_SIGNATURE_KEY=<hex> npm run close:webhook:test -- https://apply.quantfarmingteam.io
 import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 

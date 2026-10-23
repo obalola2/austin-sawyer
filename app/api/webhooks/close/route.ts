@@ -1,54 +1,51 @@
-// Close webhook → server-side Meta CAPI Schedule / Purchase.
+// Close → Meta Conversions API relay.
 //
-// Subscribed to lead.updated (scripts/close-subscribe.mjs). Only a change of
-// status_id to a label in CLOSE_STATUS_EVENTS does anything; everything else
-// is acknowledged with 200 and ignored. Every relayed event is gated on the
-// lead's Funnel custom field being "Typeform" (trimmed, case-insensitive):
-// DM and YouTube leads never came through this site and are skipped with
-// reason wrong_lead_type.
+// The Typeform webhook sends Lead when an application lands; this route sends
+// Schedule (call booked), DepositPaid (deposit taken) and HighTicketPurchase
+// (closed, value from the lead's opportunity) when a setter moves the lead in
+// Close. Same sendCapiEvent, action_source system_generated, no
+// event_source_url: none of this happened on a page.
+//
+// This endpoint is PUBLIC. The signature check runs before anything else.
+//
+// WHAT ARRIVES: one delivery per subscribed event (CLOSE_WEBHOOK_EVENTS, the
+// two status-change activities). The delivery names the lead and the new
+// status label; the lead is FETCHED to read its custom fields and contact.
+// Then, in order: label mapped? (no API call otherwise) → Funnel = Typeform →
+// change ≤ 7 days old → event built with event_id `<lead_id>-<EventName>` so
+// a re-fired status is ONE conversion. All of that is lib/close.ts, pure.
+//
+// THE HTTP STATUS IS A RETRY INSTRUCTION. Close retries non-2xx with backoff
+// for 72h and PAUSES the subscription after 3 days of total failure. So:
+//   401  bad or missing signature. Never retried into success.
+//   400  authenticated but unparseable JSON.
+//   503  ONLY when the Close read itself was 5xx / 429 / network. A retry
+//        fixes that, and the deterministic event_id makes it safe.
+//   200  everything the relay DECIDED: skipped, sent, Meta failed, Close
+//        said 4xx (lead deleted, bad key), unhandled error. A retry would not
+//        change the decision, and 3 days of retries would pause the
+//        subscription, which is harder to notice than a log line.
 //
 // READ-ONLY against Close. Nothing here writes to the CRM.
-//
-// The signature is verified BEFORE anything else runs. A missing
-// CLOSE_WEBHOOK_SIGNATURE_KEY rejects every request with 401 (fail closed).
-//
-// Purchase value comes from the lead's opportunity, never a constant. No
-// opportunity, or a 0 / empty value → the Purchase is SKIPPED at info level
-// with reason no_opportunity_value. A Purchase with value 0 is never sent.
-//
-// Retry posture: Close retries non-2xx with backoff for up to 72h. A
-// retryable CAPI / Close-read failure returns 503; every retry carries the
-// same event_id so Meta collapses duplicates. Non-retryable failures return
-// 200 so a bad lead cannot wedge the subscription (Close pauses it after 3
-// days of failures).
-//
 // No `runtime` / `dynamic` exports: Next 16 Cache Components forbids them.
 
 import {
-  CLOSE_FIELDS,
-  CLOSE_FUNNEL_VALUE,
-  CLOSE_STATUS_EVENTS,
-  OFFER_CONTENT,
-} from "@/config/tracking";
-import { getCloseLead, getOpportunityValue, verifyCloseSignature } from "@/lib/close";
+  fetchCloseLead,
+  fetchOpportunityValue,
+  planRelay,
+  preflight,
+  readDelivery,
+  verifyCloseSignature,
+  type RelayPlan,
+} from "@/lib/close";
 import { normalisePhone, sendCapiEvent, sha256, type CapiEvent } from "@/lib/meta-capi";
-import { siteUrl } from "@/lib/site-url";
 
-type CloseEvent = {
-  id?: string;
-  object_type?: string;
-  action?: string;
-  object_id?: string;
-  lead_id?: string;
-  date_created?: string;
-  changed_fields?: string[];
-  data?: { id?: string; status_id?: string; status_label?: string };
-  previous_data?: { status_id?: string; status_label?: string };
-};
-
-type ClosePayload = { event?: CloseEvent; subscription_id?: string };
-
-/** Per-instance ledger: collapses fast duplicate deliveries of one event. */
+/**
+ * Idempotency guard on Close's own event id. Per-instance memory: collapses
+ * the fast re-delivery case; the deterministic event_id handles the rest on
+ * Meta's side. Remembered BEFORE the lead fetch, forgotten on a transient
+ * fetch failure so the retry is not waved through as a duplicate.
+ */
 const seenEvents = new Set<string>();
 const SEEN_LIMIT = 5000;
 function rememberEvent(id: string): void {
@@ -59,186 +56,193 @@ function rememberEvent(id: string): void {
   seenEvents.add(id);
 }
 
-const SEVEN_DAYS = 7 * 24 * 3600;
-/** Meta rejects event_time older than 7 days; fall back to now. */
-function eventTime(iso?: string): number {
-  const now = Math.floor(Date.now() / 1000);
-  const t = iso ? Math.floor(Date.parse(iso) / 1000) : NaN;
-  return Number.isFinite(t) && now - t < SEVEN_DAYS && t <= now ? t : now;
-}
-
-function splitName(name?: string): { fn?: string; ln?: string } {
-  const parts = (name ?? "").trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return {};
-  if (parts.length === 1) return { fn: parts[0] };
-  return { fn: parts[0], ln: parts[parts.length - 1] };
+function logSkip(plan: Extract<RelayPlan, { kind: "skip" }>): void {
+  const line = `[close-webhook] skipped: ${plan.reason}`;
+  if (plan.reason === "unsubscribed_event") {
+    console.warn(line + ". Not a subscribed (object_type, action) pair; check the subscription events.", plan.detail);
+    return;
+  }
+  console.log(line, plan.detail);
 }
 
 export async function POST(req: Request): Promise<Response> {
-  const sigKey = process.env.CLOSE_WEBHOOK_SIGNATURE_KEY;
   // Raw body FIRST. The HMAC covers the exact bytes Close sent.
   const raw = await req.text();
-  const ts = req.headers.get("close-sig-timestamp") ?? "";
-  const hash = req.headers.get("close-sig-hash") ?? "";
 
-  if (!sigKey || !verifyCloseSignature(raw, ts, hash, sigKey)) {
-    console.warn("[close-webhook] rejected: bad signature", { hasKey: !!sigKey });
+  const signatureKey = process.env.CLOSE_WEBHOOK_SIGNATURE_KEY;
+  if (!signatureKey) {
+    console.error("[close-webhook] CLOSE_WEBHOOK_SIGNATURE_KEY is not set, rejecting (fail closed)");
+    return new Response("not configured", { status: 401 });
+  }
+  if (
+    !verifyCloseSignature(
+      raw,
+      req.headers.get("close-sig-timestamp"),
+      req.headers.get("close-sig-hash"),
+      signatureKey
+    )
+  ) {
+    console.warn("[close-webhook] rejected: bad signature");
     return new Response("bad signature", { status: 401 });
   }
 
-  let body: ClosePayload;
+  // ── everything past this point is authenticated ──────────────────────────
+  let parsed: unknown;
   try {
-    body = JSON.parse(raw) as ClosePayload;
+    parsed = JSON.parse(raw);
   } catch {
-    return new Response("bad payload", { status: 400 });
-  }
-
-  const ev = body.event ?? {};
-  const closeEventId = ev.id ?? "";
-  const leadId = ev.lead_id ?? ev.data?.id ?? ev.object_id ?? "";
-
-  const statusChanged =
-    ev.object_type === "lead" &&
-    ev.action === "updated" &&
-    (ev.changed_fields ?? []).some((f) => f === "status_id" || f === "status_label");
-  if (!statusChanged || !leadId) {
-    return Response.json({ ok: true, skipped: "not_a_status_change" });
-  }
-
-  const label = ev.data?.status_label ?? "";
-  const eventName = CLOSE_STATUS_EVENTS[label];
-  if (!eventName) {
-    return Response.json({ ok: true, skipped: "status_not_mapped", status: label });
-  }
-
-  if (closeEventId && seenEvents.has(closeEventId)) {
-    return Response.json({ ok: true, skipped: "duplicate" });
-  }
-
-  if (!process.env.CLOSE_API_KEY) {
-    console.error("[close-webhook] CLOSE_API_KEY unset, cannot read the lead; event dropped", {
-      event: eventName,
-      leadId,
-    });
-    return Response.json({ ok: false, skipped: "missing config" });
+    console.error("[close-webhook] authenticated request had unparseable JSON");
+    return new Response("bad request", { status: 400 });
   }
 
   try {
-    const lead = await getCloseLead(leadId);
-    if (!lead) return new Response("lead read failed, retry", { status: 503 });
+    const { event, subscriptionId } = readDelivery(parsed);
 
-    const funnel = (lead.custom[CLOSE_FIELDS.funnel] ?? "").trim().toLowerCase();
-    if (funnel !== CLOSE_FUNNEL_VALUE.toLowerCase()) {
-      console.log("[close-webhook] skipped", {
-        reason: "wrong_lead_type",
-        event: eventName,
-        leadId,
-        funnel: lead.custom[CLOSE_FIELDS.funnel] ?? "",
-      });
-      if (closeEventId) rememberEvent(closeEventId);
-      return Response.json({ ok: true, skipped: "wrong_lead_type", funnel: lead.custom[CLOSE_FIELDS.funnel] ?? "" });
+    const pre = preflight(event);
+    if (pre.kind === "skip") {
+      logSkip(pre);
+      return Response.json({ ok: true, skipped: pre.reason });
     }
 
-    const contact = lead.contacts[0];
-    const email = contact?.emails.find((e) => e.email)?.email;
-    const phone = normalisePhone(contact?.phones.find((p) => p.phone)?.phone);
-    const { fn, ln } = splitName(contact?.name);
-    const em = sha256(email);
-    const ph = sha256(phone);
+    if (event.id) {
+      if (seenEvents.has(event.id)) {
+        console.log("[close-webhook] duplicate delivery skipped", { close_event_id: event.id });
+        return Response.json({ ok: true, skipped: "duplicate" });
+      }
+      rememberEvent(event.id);
+    }
 
-    const c = lead.custom;
-    const attribution = {
-      utm_source: c[CLOSE_FIELDS.source],
-      utm_medium: c[CLOSE_FIELDS.medium],
-      utm_campaign: c[CLOSE_FIELDS.campaign],
-      utm_term: c[CLOSE_FIELDS.adset],
-      utm_content: c[CLOSE_FIELDS.adName],
-      campaign_id: c[CLOSE_FIELDS.campaignId],
-      adset_id: c[CLOSE_FIELDS.adsetId],
-      ad_id: c[CLOSE_FIELDS.adId],
-    };
+    const apiKey = process.env.CLOSE_API_KEY;
+    if (!apiKey) {
+      // Authenticated, mapped, and nothing can be done. 200: no retry sets an env var.
+      console.error(
+        `[close-webhook] CLOSE_API_KEY is not set, cannot fetch the lead; ${pre.status.event} for "${pre.label}" DROPPED`,
+        { lead_id: pre.leadId, close_event_id: event.id }
+      );
+      return Response.json({ ok: false, skipped: "no_api_key" });
+    }
 
-    const base: Omit<CapiEvent, "event_name" | "event_id"> = {
-      event_time: eventTime(ev.date_created),
-      event_source_url: `${siteUrl().replace(/\/$/, "")}/`,
-      action_source: "system_generated",
-      user_data: {
-        em: em ? [em] : undefined,
-        ph: ph ? [ph] : undefined,
-        fn: sha256(fn) ? [sha256(fn)!] : undefined,
-        ln: sha256(ln) ? [sha256(ln)!] : undefined,
-      },
-    };
+    const fetched = await fetchCloseLead(pre.leadId, apiKey);
+    if (!fetched.ok) {
+      console.error("[close-webhook] lead fetch failed", {
+        lead_id: pre.leadId,
+        status: fetched.status,
+        error: fetched.error,
+        transient: fetched.transient,
+      });
+      if (fetched.transient) {
+        if (event.id) seenEvents.delete(event.id);
+        return new Response("upstream unavailable", { status: 503 });
+      }
+      return Response.json({ ok: false, skipped: "lead_fetch_failed", status: fetched.status });
+    }
 
-    let event: CapiEvent;
-    if (eventName === "Purchase") {
-      const opp = await getOpportunityValue(leadId);
-      if (opp === "error") return new Response("opportunity read failed, retry", { status: 503 });
-      if (!opp) {
-        console.log("[close-webhook] Purchase skipped", {
-          reason: "no_opportunity_value",
-          leadId,
-          status: label,
+    const plan = planRelay({ event, lead: fetched.lead });
+    if (plan.kind === "skip") {
+      logSkip(plan);
+      return Response.json({ ok: true, skipped: plan.reason });
+    }
+
+    const customData = { ...plan.customData };
+    if (plan.valueFromOpportunity) {
+      const opp = await fetchOpportunityValue(pre.leadId, apiKey);
+      if (!opp.ok) {
+        console.error("[close-webhook] opportunity fetch failed", {
+          lead_id: pre.leadId,
+          status: opp.status,
+          error: opp.error,
+          transient: opp.transient,
         });
-        if (closeEventId) rememberEvent(closeEventId);
+        if (opp.transient) {
+          if (event.id) seenEvents.delete(event.id);
+          return new Response("upstream unavailable", { status: 503 });
+        }
+        return Response.json({ ok: false, skipped: "opportunity_fetch_failed", status: opp.status });
+      }
+      if (!opp.value) {
+        console.log("[close-webhook] skipped: no_opportunity_value", {
+          lead_id: pre.leadId,
+          event: plan.eventName,
+          status_label: pre.label,
+        });
         return Response.json({ ok: true, skipped: "no_opportunity_value" });
       }
-      event = {
-        ...base,
-        event_name: "Purchase",
-        // Keyed on lead + opportunity: a retry, or the same deal flipped back
-        // to Closed, is one Purchase.
-        event_id: `purchase_${leadId}_${opp.opportunityId}`,
-        custom_data: {
-          value: opp.value,
-          currency: opp.currency,
-          ...OFFER_CONTENT,
-          close_lead_id: leadId,
-          close_opportunity_id: opp.opportunityId,
-          close_status: label,
-          ...attribution,
-        },
-      };
-    } else if (eventName === "DepositPaid") {
-      // Custom event, no value: the deposit amount is not the deal value.
-      event = {
-        ...base,
-        event_name: "DepositPaid",
-        event_id: `depositpaid_${leadId}_${closeEventId || eventTime(ev.date_created)}`,
-        custom_data: { ...OFFER_CONTENT, close_lead_id: leadId, close_status: label, ...attribution },
-      };
-    } else {
-      event = {
-        ...base,
-        event_name: "Schedule",
-        event_id: `schedule_${leadId}_${closeEventId || eventTime(ev.date_created)}`,
-        custom_data: { close_lead_id: leadId, close_status: label, ...attribution },
-      };
+      customData.value = opp.value.value;
+      customData.currency = opp.value.currency;
+      customData.close_opportunity_id = opp.value.opportunityId;
     }
 
-    const summary = {
-      event: event.event_name,
-      event_id: event.event_id,
-      value: event.custom_data?.value,
-      currency: event.custom_data?.currency,
+    const u = plan.userData;
+    const em = sha256(u.email);
+    const ph = sha256(normalisePhone(u.phone));
+    const fn = sha256(u.firstName);
+    const ln = sha256(u.lastName);
+    const userData: CapiEvent["user_data"] = {
+      em: em ? [em] : undefined,
+      ph: ph ? [ph] : undefined,
+      fn: fn ? [fn] : undefined,
+      ln: ln ? [ln] : undefined,
+      fbp: u.fbp || undefined,
+      fbc: u.fbc || undefined,
     };
-    const result = await sendCapiEvent(event);
+    const matchKeys = Object.keys(userData).filter((k) => userData[k as keyof typeof userData]);
+
+    console.log("[close-webhook] relaying", {
+      event: plan.eventName,
+      event_id: plan.eventId,
+      event_time: plan.eventTime,
+      status_label: pre.label,
+      object_type: event.object_type,
+      fields_found: plan.fieldsFound,
+      fbc_source: plan.fbcSource,
+      match_keys: matchKeys,
+      subscription_id: subscriptionId,
+    });
+
+    const result = await sendCapiEvent({
+      event_name: plan.eventName,
+      event_id: plan.eventId,
+      event_time: plan.eventTime,
+      action_source: "system_generated",
+      user_data: userData,
+      custom_data: customData,
+      // No event_source_url: this did not happen on a page.
+    });
+
     if (!result.ok) {
-      console.error("[close-webhook] CAPI relay failed", {
-        event: event.event_name,
+      // 200 anyway: a retry would not change the decision, and recovery from
+      // a Meta failure is a backfill, not a re-delivery.
+      console.error(`[close-webhook] ${plan.eventName} send failed, returning 200 to suppress retry`, {
+        event_id: plan.eventId,
         reason: result.reason,
-        retryable: result.retryable,
-        event_id: event.event_id,
-        leadId,
       });
-      if (result.retryable) return new Response("capi send failed, retry", { status: 503 });
-      return Response.json({ ok: false, capi: false, reason: result.reason, ...summary });
+    } else {
+      console.log("[close-webhook] sent", {
+        event: plan.eventName,
+        event_id: plan.eventId,
+        events_received: result.events_received,
+        match_keys: matchKeys,
+      });
     }
 
-    if (closeEventId) rememberEvent(closeEventId);
-    return Response.json({ ok: true, capi: true, ...summary });
+    return Response.json({
+      ok: true,
+      capi: {
+        ok: result.ok,
+        event: plan.eventName,
+        event_id: plan.eventId,
+        event_time: plan.eventTime,
+        value: customData.value,
+        currency: customData.currency,
+        match_keys: matchKeys,
+        fbc_source: plan.fbcSource,
+        ...(result.ok ? {} : { reason: result.reason }),
+      },
+    });
   } catch (err) {
-    console.error("[close-webhook] unhandled error, returning 503 for retry", err);
-    return new Response("unhandled error", { status: 503 });
+    // 200 on an unhandled error: a retry would replay whatever threw, and
+    // three days of that pauses the subscription.
+    console.error("[close-webhook] unhandled error, returning 200 to suppress retry", err);
+    return Response.json({ ok: false, handled: false });
   }
 }
