@@ -1,6 +1,11 @@
 # Tracking: Sawyer / QuantFarming VSL
 
-One page (`/`), one CTA, one form. Same spine as julia-lp / raph-lp:
+Two landing pages, two forms, one spine. `/` is the VSL page and opens the
+VSL Typeform (`NEXT_PUBLIC_TYPEFORM_ID`, `cta_source: hero`); `/bio` is the
+Instagram-bio page (no video) and opens a SEPARATE Typeform
+(`NEXT_PUBLIC_TYPEFORM_ID_BIO`, `cta_source: ig_bio`, `landing_path: /bio`).
+Both are declared in `APPLICATION_FORMS` (`config/tracking.ts`). Same spine as
+julia-lp / raph-lp:
 attribution captured at module scope → `track()` fans out to Meta pixel + GA4 +
 dataLayer with a shared `event_id` → Typeform popup carries attribution as
 hidden fields → browser **Lead** fires from the popup `onSubmit` → signed webhook
@@ -18,8 +23,9 @@ Config lives in `config/tracking.ts`. Nothing else reads env for tracking.
 | `META_CAPI_TOKEN` | Events Manager → Settings → Conversions API | **server only** |
 | `META_TEST_EVENT_CODE` | Events Manager → Test Events | server, temporary |
 | `NEXT_PUBLIC_GA4_ID` | GA4 Admin → Data Streams (G-…) | public |
-| `NEXT_PUBLIC_TYPEFORM_ID` | form.typeform.com/to/**id** | public |
-| `TYPEFORM_WEBHOOK_SECRET` | Typeform → Connect → Webhooks | **server only** |
+| `NEXT_PUBLIC_TYPEFORM_ID` | form.typeform.com/to/**id**, the VSL form opened from `/` | public + server (webhook gate) |
+| `NEXT_PUBLIC_TYPEFORM_ID_BIO` | the separate bio form opened from `/bio` | public + server (webhook gate) |
+| `TYPEFORM_WEBHOOK_SECRET` | Typeform → Connect → Webhooks, ONE value typed on BOTH forms' webhooks | **server only** |
 | `CLOSE_API_KEY` | Close → Settings → Developer → API Keys | **server only** |
 | `CLOSE_WEBHOOK_SIGNATURE_KEY` | printed once by `npm run close:register` | **server only** |
 | `NEXT_PUBLIC_VIDALYTICS_ID` | embed snippet `vidalytics_embed_{ID}` | public |
@@ -49,7 +55,7 @@ pixel inits. Stored in `localStorage` + cookie `qf_attr`.
 | `referrer` | `document.referrer` | first touch wins |
 | `lead_id` | generated UUID | once per visitor |
 
-## 3. Typeform hidden fields (create ALL, exact names)
+## 3. Typeform hidden fields (create ALL, exact names, on BOTH forms)
 
 ```
 lead_id  event_id  cta_source
@@ -62,6 +68,18 @@ Typeform silently drops hidden fields that don't exist on the form.
 `event_id` is the dedup key. Without it every Lead counts twice.
 `gclid` and `ttclid` are not carried: this is a Meta-only stack.
 
+Two values are FORCED per form rather than read from the captured attribution
+(`APPLICATION_FORMS` in `config/tracking.ts`):
+
+| Form | Page | `cta_source` | `landing_path` | After submit |
+|---|---|---|---|---|
+| `vsl` (`NEXT_PUBLIC_TYPEFORM_ID`) | `/` | `hero` | captured first touch | `/thank-you` |
+| `bio` (`NEXT_PUBLIC_TYPEFORM_ID_BIO`) | `/bio` | `ig_bio` | `/bio` | `/bio/thank-you` |
+
+So a `/bio` applicant is attributed to `/bio` (and `event_source_url` ends in
+`/bio`) even if the visitor first landed on `/` weeks earlier. Everything else
+(`lead_id`, UTMs, Meta ids, `referrer`) is the stored attribution on both.
+
 Meta ad URL template (Ads Manager → ad → Website URL / URL parameters):
 
 ```
@@ -69,7 +87,13 @@ Meta ad URL template (Ads Manager → ad → Website URL / URL parameters):
 ```
 
 Webhook URL: `https://apply.quantfarmingteam.io/api/webhooks/typeform`,
-secret = `TYPEFORM_WEBHOOK_SECRET`. Partial responses are refused in code.
+secret = `TYPEFORM_WEBHOOK_SECRET`, configured on **both** forms with the
+**same** secret. The route matches `form_response.form_id` against the two
+configured ids and answers `200 {skipped: "unknown_form"}` for anything else
+(a form this app never opened carries no hidden fields and would relay a Lead
+nobody saw); an unset id never matches. Every accepted Lead is logged
+(`[webhook] Lead received` / `Lead relayed to CAPI`) and answered with
+`form: "vsl" | "bio"`. Partial responses are refused in code.
 
 Optional: a short-text question with ref `first_name` / `last_name` is hashed
 into CAPI `fn` / `ln` for better match quality.
@@ -79,12 +103,12 @@ into CAPI `fn` / `ln` for better match quality.
 | Event | Where | Meta | GA4 | Notes |
 |---|---|---|---|---|
 | `PageView` | every route | standard | ✓ | `once()` per page load |
-| `ViewContent` | `/` | standard | ✓ | VSL frame ≥50% visible; `content_name: vsl` |
-| `vsl_play` | `/` | custom | ✓ | first `play` on the Vidalytics `<video>` |
-| `vsl_watch_25/50/75/100` | `/` | custom | ✓ | `timeupdate` ratio; 100 at ≥95% or `ended` |
-| `cta_click` | `/` | custom | ✓ | `cta_source: hero` |
-| `application_start` | `/` | custom | ✓ | Typeform popup `onReady` |
-| **`Lead`** | `/` popup `onSubmit` | standard | ✓ | browser half, immediate; `event_id` = hidden field |
+| `ViewContent` | `/`, `/bio` | standard | ✓ | `/`: VSL frame ≥50% visible, `content_name: vsl`; `/bio`: CTA block ≥50% visible, `content_name: bio` |
+| `vsl_play` | `/`, `/bio/thank-you` | custom | ✓ | first `play` on the Vidalytics `<video>`; never on `/bio` (no video) |
+| `vsl_watch_25/50/75/100` | `/`, `/bio/thank-you` | custom | ✓ | `timeupdate` ratio; 100 at ≥95% or `ended` |
+| `cta_click` | `/`, `/bio` | custom | ✓ | `cta_source: hero` on `/`, `ig_bio` on `/bio` |
+| `application_start` | `/`, `/bio` | custom | ✓ | Typeform popup `onReady`, same `cta_source` |
+| **`Lead`** | `/`, `/bio` popup `onSubmit` | standard | ✓ | browser half, immediate; `event_id` = hidden field |
 | **`Lead`** (server) | webhook → CAPI | standard | n/a | **source of truth**; same `event_id` → deduped |
 | **`Schedule`** (server) | Close webhook → CAPI | standard | n/a | lead status → `Booked`; `content_name: sales_call` |
 | **`DepositPaid`** (server) | Close webhook → CAPI | custom | n/a | lead status → `Deposit Paid`; no value |
@@ -101,10 +125,14 @@ attribution payload merged in.
 2. Typeform `onSubmit` → browser `Lead` fires immediately, client-side, with
    that `event_id` (`once()`, so a double callback cannot double-fire).
 3. ~800ms later (so the pixel beacon is on the wire) the same handler closes
-   the popup and sends the top window to `/thank-you`. **UX only**: that page
-   mounts no analytics and fires nothing, and no tracking depends on reaching
-   it. Do NOT enable Typeform's "redirect on completion" setting; the redirect
-   lives in code so the Lead always goes first.
+   the popup and sends the top window to the form's confirmation page:
+   `/thank-you` for the VSL form, `/bio/thank-you` for the bio form. **UX
+   only**: neither fires a Lead and no tracking depends on reaching them.
+   `/thank-you` mounts no analytics at all; `/bio/thank-you` mounts PageView
+   plus the VSL (same Vidalytics ids as `/`) so a bio applicant can watch it
+   now, and `vsl_play` / `vsl_watch_*` fire from the player if they do. Do NOT
+   enable Typeform's "redirect on completion" setting on either form; the
+   redirect lives in code so the Lead always goes first.
 4. Typeform webhook → CAPI `Lead` (server-side, the source of truth) with the
    same `event_id`, hashed email / phone / `external_id` (= `lead_id`), `fbp`,
    `fbc`, UA. Meta merges the pair on `(Lead, event_id)`.
@@ -205,14 +233,19 @@ fetch failure.
 cp .env.example .env.local   # fill ids; set NEXT_PUBLIC_TRACK_DEBUG=true
 npm run dev
 # console shows [attr] / [pixel] / [track] lines; window.__qfDebug.getAttribution()
-TYPEFORM_WEBHOOK_SECRET=<same as .env.local> npm run webhook:test
-# → 200 {"ok":true,"capi":true}  (or capi:false "missing config" with no Meta token)
+TYPEFORM_WEBHOOK_SECRET=<same as .env.local> npm run webhook:test          # VSL form id
+TYPEFORM_WEBHOOK_SECRET=<same as .env.local> npm run webhook:test -- --bio  # bio form id
+# → 200 {"ok":true,"capi":true,"form":"vsl"}  (or capi:false "missing config" with no Meta token;
+#   skipped:"unknown_form" when the matching NEXT_PUBLIC_TYPEFORM_ID* is unset)
 npm test
-# builds, then runs tests/: production server + mock Close API (close-webhook.test.mjs)
-# and the config contract (close-config.test.mjs). Covers signature incl. odd-length
-# key, every preflight skip, the status map, event_id collapsing, match keys and fbc
-# rebuild, opportunity value and skips, the Funnel gate, UTC event_time and the 7-day
-# cutoff, every HTTP status, and that the relay never writes to Close.
+# builds, then runs tests/: the Typeform webhook (typeform-webhook.test.mjs: signature with
+# the one shared secret, the two-form gate incl. unknown / empty ids and gate-before-partial,
+# partials per form, event_id round trip and fallback, event_source_url from the forced
+# /bio landing_path), the production server + mock Close API (close-webhook.test.mjs) and
+# the config contract (close-config.test.mjs). The Close tests cover signature incl.
+# odd-length key, every preflight skip, the status map, event_id collapsing, match keys
+# and fbc rebuild, opportunity value and skips, the Funnel gate, UTC event_time and the
+# 7-day cutoff, every HTTP status, and that the relay never writes to Close.
 CLOSE_WEBHOOK_SIGNATURE_KEY=<hex> npm run close:webhook:test -- https://apply.quantfarmingteam.io
 # smoke test against a deployment (expects skipped:stale or lead_fetch_failed: signature + routing proven)
 ```

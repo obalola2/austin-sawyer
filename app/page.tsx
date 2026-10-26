@@ -33,7 +33,7 @@ export default function Page() {
           </div>
 
           <div className="mt-9 w-full sm:mt-12">
-            <ApplyButton source="hero" />
+            <ApplyButton form="vsl" />
           </div>
         </section>
       </main>

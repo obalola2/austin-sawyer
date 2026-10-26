@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import Footer from "@/components/Footer";
 import Wordmark from "@/components/Wordmark";
 
-// UX CONFIRMATION ONLY. The Typeform popup's onSubmit (lib/typeform.ts) fires
-// the browser Lead, then closes the popup and redirects the top window here.
-// This page mounts NO analytics and fires NOTHING; tracking never depends on
-// the visitor reaching it. Never indexed.
+// UX CONFIRMATION ONLY, for the VSL form (/). The Typeform popup's onSubmit
+// (lib/typeform.ts) fires the browser Lead, then closes the popup and
+// redirects the top window here. This page mounts NO analytics and fires
+// NOTHING; tracking never depends on the visitor reaching it. Never indexed.
+// The bio form lands on /bio/thank-you instead.
 export const metadata: Metadata = {
   title: "Application received | QuantFarming",
   robots: { index: false, follow: false },

@@ -5,12 +5,13 @@
 // dead CTA renders identically to a live one.
 
 import { useEffect, useRef } from "react";
-import { EVENTS, type CtaSource } from "@/config/tracking";
+import { APPLICATION_FORMS, EVENTS, type ApplicationForm } from "@/config/tracking";
 import { track } from "@/lib/track";
 import { openApplication } from "@/lib/typeform";
 
-export default function ApplyButton({ source }: { source: CtaSource }) {
+export default function ApplyButton({ form }: { form: ApplicationForm }) {
   const ref = useRef<HTMLButtonElement>(null);
+  const source = APPLICATION_FORMS[form].ctaSource;
 
   useEffect(() => {
     if (ref.current) ref.current.dataset.ctaReady = source;
@@ -18,7 +19,7 @@ export default function ApplyButton({ source }: { source: CtaSource }) {
 
   const onClick = () => {
     track(EVENTS.ctaClick, { cta_source: source });
-    openApplication(source);
+    openApplication(form);
   };
 
   return (

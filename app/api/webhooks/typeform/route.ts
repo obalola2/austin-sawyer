@@ -6,6 +6,15 @@
 // the HMAC check is the only thing in front of it. A missing
 // TYPEFORM_WEBHOOK_SECRET rejects every request with 401 (fail closed).
 //
+// TWO FORMS, ONE WEBHOOK, ONE SECRET. The VSL form (NEXT_PUBLIC_TYPEFORM_ID,
+// opened from /) and the bio form (NEXT_PUBLIC_TYPEFORM_ID_BIO, opened from
+// /bio) both deliver here, each configured in Typeform with the same
+// TYPEFORM_WEBHOOK_SECRET. The delivery's form_response.form_id is matched
+// against APPLICATION_FORMS; any other form id is 200 + skipped: the
+// signature proves it came from our Typeform account, but a form this app
+// never opened carries no hidden fields and would relay a Lead nobody saw.
+// Every Lead is logged and answered with the form it came from.
+//
 // Retry posture: the submission token is recorded only AFTER a successful
 // send, and a retryable CAPI failure returns 503 so Typeform retries. Safe
 // because every retry carries the same event_id (hidden field, or a
@@ -15,6 +24,7 @@
 // POST handlers are never cached anyway.
 
 import { createHash, createHmac, timingSafeEqual } from "crypto";
+import { APPLICATION_FORMS, type ApplicationForm } from "@/config/tracking";
 import { normalisePhone, sendCapiEvent, sha256 } from "@/lib/meta-capi";
 import { siteUrl } from "@/lib/site-url";
 
@@ -29,6 +39,7 @@ type TfAnswer = {
 type TfPayload = {
   event_type?: string;
   form_response?: {
+    form_id?: string;
     token?: string;
     answers?: TfAnswer[];
     hidden?: Record<string, string>;
@@ -45,6 +56,18 @@ function verifySignature(raw: string, header: string, secret: string): boolean {
   const a = Buffer.from(header);
   const b = Buffer.from(expected);
   return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/**
+ * Typeform form id → which of our forms it is. Only forms with a configured
+ * id are accepted; an unset id accepts nothing (never the empty string).
+ */
+function formFor(formId: string | undefined): ApplicationForm | null {
+  if (!formId) return null;
+  for (const [name, spec] of Object.entries(APPLICATION_FORMS)) {
+    if (spec.typeformId && spec.typeformId === formId) return name as ApplicationForm;
+  }
+  return null;
 }
 
 /** Per-instance success ledger: collapses fast duplicate deliveries. */
@@ -88,14 +111,26 @@ export async function POST(req: Request): Promise<Response> {
     return new Response("bad payload", { status: 400 });
   }
 
+  const formId = body.form_response?.form_id;
+  const form = formFor(formId);
+  if (!form) {
+     
+    console.warn("[webhook] unknown form, CAPI skipped", {
+      form_id: formId,
+      accepted: Object.keys(APPLICATION_FORMS).filter((k) => APPLICATION_FORMS[k as ApplicationForm].typeformId),
+    });
+    return Response.json({ ok: true, skipped: "unknown_form" });
+  }
+
   const marker = partialMarker(body);
   if (marker) {
      
     console.log("[webhook] partial submission, CAPI skipped", {
+      form,
       lead_id: body.form_response?.hidden?.lead_id,
       marker,
     });
-    return Response.json({ ok: true, skipped: "partial" });
+    return Response.json({ ok: true, skipped: "partial", form });
   }
 
   try {
@@ -105,7 +140,7 @@ export async function POST(req: Request): Promise<Response> {
     const hidden = fr.hidden ?? {};
 
     if (token && seenTokens.has(token)) {
-      return Response.json({ ok: true, skipped: "duplicate" });
+      return Response.json({ ok: true, skipped: "duplicate", form });
     }
 
     const find = (type: string) => answers.find((a) => a.type === type);
@@ -127,11 +162,23 @@ export async function POST(req: Request): Promise<Response> {
       console.error(
         "[webhook] hidden.event_id MISSING. This server Lead cannot dedupe against the browser Lead. " +
           "Check the Typeform hidden field is named exactly event_id.",
-        { fallbackEventId: eventId, lead_id: hidden.lead_id }
+        { form, fallbackEventId: eventId, lead_id: hidden.lead_id }
       );
     }
 
+     
+    console.log("[webhook] Lead received", {
+      form,
+      form_id: formId,
+      cta_source: hidden.cta_source,
+      landing_path: hidden.landing_path,
+      lead_id: hidden.lead_id,
+      event_id: eventId,
+      token,
+    });
+
     const landing = hidden.landing_path?.startsWith("/") ? hidden.landing_path : "/";
+    const eventSourceUrl = `${siteUrl().replace(/\/$/, "")}${landing}`;
     const em = sha256(email);
     const ph = sha256(phone);
     const fn = sha256(firstName);
@@ -141,7 +188,7 @@ export async function POST(req: Request): Promise<Response> {
     const result = await sendCapiEvent({
       event_name: "Lead",
       event_id: eventId,
-      event_source_url: `${siteUrl().replace(/\/$/, "")}${landing}`,
+      event_source_url: eventSourceUrl,
       user_data: {
         em: em ? [em] : undefined,
         ph: ph ? [ph] : undefined,
@@ -172,6 +219,7 @@ export async function POST(req: Request): Promise<Response> {
 
     if (!result.ok) {
       console.error("[webhook] CAPI relay failed", {
+        form,
         reason: result.reason,
         retryable: result.retryable,
         event_id: eventId,
@@ -179,12 +227,20 @@ export async function POST(req: Request): Promise<Response> {
         token,
       });
       if (result.retryable) return new Response("capi send failed, retry", { status: 503 });
+      return Response.json({
+        ok: false,
+        capi: false,
+        reason: result.reason,
+        form,
+        event_id: eventId,
+        event_source_url: eventSourceUrl,
+      });
     }
 
-    if (!result.ok) return Response.json({ ok: false, capi: false, reason: result.reason });
-
+     
+    console.log("[webhook] Lead relayed to CAPI", { form, event_id: eventId, lead_id: hidden.lead_id });
     if (token) rememberToken(token);
-    return Response.json({ ok: true, capi: true });
+    return Response.json({ ok: true, capi: true, form, event_id: eventId, event_source_url: eventSourceUrl });
   } catch (err) {
      
     console.error("[webhook] unhandled error, returning 503 for retry", err);

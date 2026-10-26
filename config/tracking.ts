@@ -23,7 +23,10 @@ export const SUPPORT_EMAIL = "support@quantfarmingteam.io";
 export const VENDORS = {
   metaPixelId: process.env.NEXT_PUBLIC_META_PIXEL_ID ?? "",
   ga4Id: process.env.NEXT_PUBLIC_GA4_ID ?? "",
+  /** The VSL form (/). */
   typeformId: process.env.NEXT_PUBLIC_TYPEFORM_ID ?? "",
+  /** The /bio form. A SEPARATE Typeform with the same 16 hidden fields. */
+  typeformIdBio: process.env.NEXT_PUBLIC_TYPEFORM_ID_BIO ?? "",
   vidalyticsEmbedId: process.env.NEXT_PUBLIC_VIDALYTICS_ID ?? "",
   vidalyticsAccountId: process.env.NEXT_PUBLIC_VIDALYTICS_ACCOUNT_ID ?? "",
   /** Scaffolded, OFF. Flip `enabled` AND set the id to go live. */
@@ -98,7 +101,48 @@ export const HIDDEN_FIELDS = [
 export type HiddenField = (typeof HIDDEN_FIELDS)[number];
 
 /** Closed union: a typo here would open an unwatched bucket in reporting. */
-export type CtaSource = "hero";
+export type CtaSource = "hero" | "ig_bio";
+
+/* ── application forms ───────────────────────────────────────────────────── */
+
+/**
+ * One entry per Typeform. A page opens exactly one of these; the webhook
+ * accepts submissions from every one with a configured id and skips the rest.
+ *
+ * `ctaSource` is FORCED into the hidden field regardless of where the click
+ * came from; `landingPath` (when set) overrides the captured first-touch
+ * landing_path, so a /bio applicant is attributed to /bio even if the visitor
+ * first landed on / weeks ago. `thankYouPath` is where the popup's onSubmit
+ * sends the visitor AFTER the browser Lead has fired (UX only, see
+ * lib/typeform.ts).
+ */
+export const APPLICATION_FORMS = {
+  vsl: {
+    typeformId: VENDORS.typeformId,
+    envKey: "NEXT_PUBLIC_TYPEFORM_ID",
+    ctaSource: "hero",
+    landingPath: null,
+    thankYouPath: "/thank-you",
+  },
+  bio: {
+    typeformId: VENDORS.typeformIdBio,
+    envKey: "NEXT_PUBLIC_TYPEFORM_ID_BIO",
+    ctaSource: "ig_bio",
+    landingPath: "/bio",
+    thankYouPath: "/bio/thank-you",
+  },
+} as const satisfies Record<
+  string,
+  {
+    typeformId: string;
+    envKey: string;
+    ctaSource: CtaSource;
+    landingPath: string | null;
+    thankYouPath: string;
+  }
+>;
+
+export type ApplicationForm = keyof typeof APPLICATION_FORMS;
 
 /* ── Close CRM: what the Close → Meta relay keys on ─────────────────────── */
 
