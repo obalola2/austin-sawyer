@@ -104,8 +104,8 @@ into CAPI `fn` / `ln` for better match quality.
 |---|---|---|---|---|
 | `PageView` | every route | standard | ✓ | `once()` per page load |
 | `ViewContent` | `/`, `/bio` | standard | ✓ | `/`: VSL frame ≥50% visible, `content_name: vsl`; `/bio`: CTA block ≥50% visible, `content_name: bio` |
-| `vsl_play` | `/`, `/bio/thank-you` | custom | ✓ | first `play` on the Vidalytics `<video>`; never on `/bio` (no video) |
-| `vsl_watch_25/50/75/100` | `/`, `/bio/thank-you` | custom | ✓ | `timeupdate` ratio; 100 at ≥95% or `ended` |
+| `vsl_play` | `/` | custom | ✓ | first `play` on the Vidalytics `<video>`; never on `/bio` or `/bio/thank-you` (no video) |
+| `vsl_watch_25/50/75/100` | `/` | custom | ✓ | `timeupdate` ratio; 100 at ≥95% or `ended` |
 | `cta_click` | `/`, `/bio` | custom | ✓ | `cta_source: hero` on `/`, `ig_bio` on `/bio` |
 | `application_start` | `/`, `/bio` | custom | ✓ | Typeform popup `onReady`, same `cta_source` |
 | **`Lead`** | `/`, `/bio` popup `onSubmit` | standard | ✓ | browser half, immediate; `event_id` = hidden field |
@@ -128,11 +128,11 @@ attribution payload merged in.
    the popup and sends the top window to the form's confirmation page:
    `/thank-you` for the VSL form, `/bio/thank-you` for the bio form. **UX
    only**: neither fires a Lead and no tracking depends on reaching them.
-   `/thank-you` mounts no analytics at all; `/bio/thank-you` mounts PageView
-   plus the VSL (same Vidalytics ids as `/`) so a bio applicant can watch it
-   now, and `vsl_play` / `vsl_watch_*` fire from the player if they do. Do NOT
-   enable Typeform's "redirect on completion" setting on either form; the
-   redirect lives in code so the Lead always goes first.
+   `/thank-you` mounts no analytics at all; `/bio/thank-you` is the same
+   shell and copy on its own route (PageView only) so bio confirmations stay
+   separable in GA4 by `page_path`. Do NOT enable Typeform's "redirect on
+   completion" setting on either form; the redirect lives in code so the Lead
+   always goes first.
 4. Typeform webhook → CAPI `Lead` (server-side, the source of truth) with the
    same `event_id`, hashed email / phone / `external_id` (= `lead_id`), `fbp`,
    `fbc`, UA. Meta merges the pair on `(Lead, event_id)`.
@@ -242,7 +242,9 @@ npm test
 # the one shared secret, the two-form gate incl. unknown / empty ids and gate-before-partial,
 # partials per form, event_id round trip and fallback, event_source_url from the forced
 # /bio landing_path), the production server + mock Close API (close-webhook.test.mjs) and
-# the config contract (close-config.test.mjs). The Close tests cover signature incl.
+# the config contract (close-config.test.mjs). The Typeform file also GETs /, /bio,
+# /thank-you and /bio/thank-you from the production server and checks copy, noindex
+# and that only / carries the VSL frame. The Close tests cover signature incl.
 # odd-length key, every preflight skip, the status map, event_id collapsing, match keys
 # and fbc rebuild, opportunity value and skips, the Funnel gate, UTC event_time and the
 # 7-day cutoff, every HTTP status, and that the relay never writes to Close.

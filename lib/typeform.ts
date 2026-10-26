@@ -15,8 +15,9 @@
 //
 // After the Lead is dispatched, onSubmit closes the popup and sends the top
 // window to the form's thankYouPath (/thank-you for the VSL form,
-// /bio/thank-you for the bio form). That redirect is UX ONLY: neither page
-// fires a Lead, and no tracking depends on reaching it. Do NOT use Typeform's
+// /bio/thank-you for the bio form). That redirect is UX ONLY: /thank-you
+// fires nothing, /bio/thank-you fires PageView only, and no tracking depends
+// on reaching either. Do NOT use Typeform's
 // "redirect on completion" setting; the redirect lives here so the Lead is
 // guaranteed to go first.
 

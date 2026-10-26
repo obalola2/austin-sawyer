@@ -20,7 +20,7 @@ Env vars are set in the Vercel project (`vercel env add <KEY> production`).
 - `app/page.tsx`: the VSL page, in order: wordmark · headline · subhead · VSL · CTA · footer
 - `app/bio`: the Instagram-bio page: same minus the VSL; opens the separate bio form (`NEXT_PUBLIC_TYPEFORM_ID_BIO`) with `cta_source: ig_bio`, `landing_path: /bio`; noindex
 - `app/thank-you`: UX confirmation the VSL popup onSubmit redirects to after the Lead fires; mounts no analytics, fires nothing (docs/TRACKING.md §4)
-- `app/bio/thank-you`: confirmation for the bio form; PageView only plus the VSL (play / watch marks fire if watched); noindex
+- `app/bio/thank-you`: confirmation for the bio form, same shell and copy as `/thank-you` on its own route so GA4 can split them; PageView only; noindex
 - `app/terms`, `app/privacy`: Algo Trades LLC, noindex
 - `app/api/webhooks/typeform`: signed Typeform webhook → Meta CAPI Lead, accepts BOTH form ids with one secret and skips any other (no Close write; Make owns Typeform → Close)
 - `app/api/webhooks/close`: signed Close webhook on lead status changes, Typeform-funnel leads only: Booked → Schedule, Deposit Paid → DepositPaid, Closed → Purchase (value from the opportunity). `lib/close.ts` is read-only

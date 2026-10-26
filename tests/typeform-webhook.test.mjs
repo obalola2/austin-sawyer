@@ -135,6 +135,41 @@ describe("form gate", () => {
   });
 });
 
+describe("routes (production build)", () => {
+  const get = async (path) => {
+    const r = await fetch(`http://localhost:${PORT}${path}`);
+    return { status: r.status, html: await r.text() };
+  };
+  const NOINDEX = /name="robots" content="noindex, nofollow"/;
+  it("/ renders the VSL frame and is indexable", async () => {
+    const { status, html } = await get("/");
+    assert.equal(status, 200);
+    assert.match(html, /id="vsl-frame"/);
+    assert.doesNotMatch(html, NOINDEX);
+  });
+  it("/bio: headline, bio subhead, CTA block, no video, noindex", async () => {
+    const { status, html } = await get("/bio");
+    assert.equal(status, 200);
+    assert.match(html, /Trading is hard when you’re doing it alone\./);
+    assert.match(html, /Apply below and a member of the team will reach out to walk you through how it works\./);
+    assert.match(html, /id="bio-cta"/);
+    assert.doesNotMatch(html, /vsl-frame|vidalytics/i);
+    assert.match(html, NOINDEX);
+  });
+  it("/bio/thank-you: same copy as /thank-you, no video, noindex", async () => {
+    const a = await get("/thank-you");
+    const b = await get("/bio/thank-you");
+    assert.equal(a.status, 200);
+    assert.equal(b.status, 200);
+    for (const { html } of [a, b]) {
+      assert.match(html, /Application received\. Our team will reach out shortly\./);
+      assert.match(html, /Every application is reviewed individually\. Keep an eye on your inbox and your phone\. The call may come from a number you don’t recognize\./);
+      assert.doesNotMatch(html, /vsl-frame|vidalytics|While you wait/i);
+      assert.match(html, NOINDEX);
+    }
+  });
+});
+
 describe("partials, per form", () => {
   it("VSL partial is skipped with the form named", async () => {
     const body = submission({ mutate: (d) => { d.form_response.response_type = "partial"; } });
