@@ -208,8 +208,22 @@ describe("status map", () => {
     assert.equal(r.json.capi.event, "Schedule");
     assert.equal(r.json.capi.value, undefined);
   });
+  it("No Show → NoShow, offer labels, no value", async () => {
+    const r = await post(delivery({ status: "No Show" }));
+    assert.equal(r.json.capi.event, "NoShow");
+    assert.equal(r.json.capi.value, undefined);
+  });
+  it("NGMI and Opt-Out → Disqualified, no value", async () => {
+    for (const status of ["NGMI", "Opt-Out"]) {
+      const r = await post(delivery({ status }));
+      assert.equal(r.json.capi.event, "Disqualified", status);
+      assert.equal(r.json.capi.value, undefined, status);
+    }
+  });
   it("matches the label exactly as the CRM spells it", async () => {
     assert.deepEqual((await post(delivery({ status: "closed" }))).json, { ok: true, skipped: "unmapped_status" });
+    assert.deepEqual((await post(delivery({ status: "No show" }))).json, { ok: true, skipped: "unmapped_status" });
+    assert.deepEqual((await post(delivery({ status: "Opt Out" }))).json, { ok: true, skipped: "unmapped_status" });
   });
 });
 
@@ -231,6 +245,13 @@ describe("event_id: <lead_id>-<EventName>, collapsing repeats", () => {
     const ids = new Set();
     for (const s of ["Booked", "Deposit Paid", "Closed"]) ids.add((await post(delivery({ status: s }))).json.capi.event_id);
     assert.equal(ids.size, 3);
+  });
+  it("the audience signals use the same scheme; NGMI and Opt-Out collapse to ONE Disqualified event_id", async () => {
+    assert.equal((await post(delivery({ status: "No Show" }))).json.capi.event_id, "11111111-2222-4333-8444-555555555555-NoShow");
+    const ngmi = (await post(delivery({ status: "NGMI" }))).json.capi.event_id;
+    const optOut = (await post(delivery({ status: "Opt-Out" }))).json.capi.event_id;
+    assert.equal(ngmi, "11111111-2222-4333-8444-555555555555-Disqualified");
+    assert.equal(optOut, ngmi);
   });
 });
 

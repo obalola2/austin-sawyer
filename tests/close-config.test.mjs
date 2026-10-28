@@ -8,6 +8,7 @@ import {
   CLOSE_OPPORTUNITY_STATUS_EVENTS,
   CLOSE_RELAY_MAX_AGE_SECONDS,
   CLOSE_WEBHOOK_EVENTS,
+  META_STANDARD_EVENTS,
 } from "../config/tracking.ts";
 
 describe("Close relay config", () => {
@@ -17,8 +18,15 @@ describe("Close relay config", () => {
       "activity.opportunity_status_change:created",
     ]);
   });
-  it("lead statuses: Booked, Deposit Paid, Closed, and nothing else", () => {
-    assert.deepEqual(Object.keys(CLOSE_LEAD_STATUS_EVENTS).sort(), ["Booked", "Closed", "Deposit Paid"]);
+  it("lead statuses: Booked, Deposit Paid, Closed, No Show, NGMI, Opt-Out, and nothing else", () => {
+    assert.deepEqual(Object.keys(CLOSE_LEAD_STATUS_EVENTS).sort(), [
+      "Booked",
+      "Closed",
+      "Deposit Paid",
+      "NGMI",
+      "No Show",
+      "Opt-Out",
+    ]);
   });
   it("Booked → Schedule with content_name sales_call", () => {
     assert.deepEqual(CLOSE_LEAD_STATUS_EVENTS.Booked, { event: "Schedule", customData: { content_name: "sales_call" } });
@@ -35,6 +43,27 @@ describe("Close relay config", () => {
     assert.deepEqual(r.customData, { content_name: "qft_coaching", content_category: "high_ticket" });
     assert.equal(r.valueFromOpportunity, true);
     assert.equal("value" in (r.customData ?? {}), false);
+  });
+  it("No Show → NoShow (custom), offer labels, no value", () => {
+    assert.deepEqual(CLOSE_LEAD_STATUS_EVENTS["No Show"], {
+      event: "NoShow",
+      customData: { content_name: "qft_coaching", content_category: "high_ticket" },
+    });
+  });
+  it("NGMI and Opt-Out → ONE event name, Disqualified (custom), told apart by content_type, no value", () => {
+    assert.deepEqual(CLOSE_LEAD_STATUS_EVENTS.NGMI, {
+      event: "Disqualified",
+      customData: { content_name: "qft_coaching", content_category: "high_ticket", content_type: "dq" },
+    });
+    assert.deepEqual(CLOSE_LEAD_STATUS_EVENTS["Opt-Out"], {
+      event: "Disqualified",
+      customData: { content_name: "qft_coaching", content_category: "high_ticket", content_type: "opt_out" },
+    });
+  });
+  it("the audience signals are custom events, never standard ones", () => {
+    for (const label of ["No Show", "NGMI", "Opt-Out"]) {
+      assert.equal(META_STANDARD_EVENTS.has(CLOSE_LEAD_STATUS_EVENTS[label].event), false, label);
+    }
   });
   it("the opportunity table is empty", () => assert.deepEqual(CLOSE_OPPORTUNITY_STATUS_EVENTS, {}));
   it("every field id is a cf_ id and the verified Meta-identity ids are present", () => {

@@ -23,6 +23,6 @@ Env vars are set in the Vercel project (`vercel env add <KEY> production`).
 - `app/bio/thank-you`: confirmation for the bio form, same shell and copy as `/thank-you` on its own route so GA4 can split them; PageView only; noindex
 - `app/terms`, `app/privacy`: Algo Trades LLC, noindex
 - `app/api/webhooks/typeform`: signed Typeform webhook → Meta CAPI Lead, accepts BOTH form ids with one secret and skips any other (no Close write; Make owns Typeform → Close)
-- `app/api/webhooks/close`: signed Close webhook on lead status changes, Typeform-funnel leads only: Booked → Schedule, Deposit Paid → DepositPaid, Closed → Purchase (value from the opportunity). `lib/close.ts` is read-only
+- `app/api/webhooks/close`: signed Close webhook on lead status changes, Typeform-funnel leads only: Booked → Schedule, Deposit Paid → DepositPaid, Closed → Purchase (value from the opportunity), No Show → NoShow, NGMI / Opt-Out → Disqualified (audience signals only). `lib/close.ts` is read-only
 - `config/tracking.ts`: every event name, hidden field, vendor id
 - `docs/TRACKING.md`: keys, hidden-field list, event map

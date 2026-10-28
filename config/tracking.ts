@@ -211,7 +211,7 @@ export const CLOSE_RELAY_MAX_AGE_SECONDS = 7 * 24 * 60 * 60;
 
 /** content_name on every relayed Schedule. */
 export const CLOSE_SCHEDULE_CONTENT_NAME = "sales_call";
-/** content_name / content_category on DepositPaid and Purchase. */
+/** content_name / content_category on DepositPaid, Purchase and the audience signals. */
 export const OFFER_CONTENT = {
   content_name: "qft_coaching",
   content_category: "high_ticket",
@@ -251,6 +251,30 @@ export const CLOSE_LEAD_STATUS_EVENTS: Readonly<Record<string, CloseStatusEvent>
     event: "Purchase",
     customData: OFFER_CONTENT,
     valueFromOpportunity: true,
+  },
+  /*
+   * Audience signals. Not optimization events: they exist so Meta can build
+   * EXCLUSION audiences from them (docs/TRACKING.md "Audiences"). Never pick
+   * NoShow or Disqualified as a campaign's optimization event.
+   */
+  /** Booked and did not show up for the call. */
+  "No Show": {
+    event: "NoShow",
+    customData: OFFER_CONTENT,
+  },
+  /**
+   * NGMI and Opt-Out are two REASONS for one outcome and share the event name
+   * on purpose (one audience, one event_id per lead); content_type keeps the
+   * reason. NGMI: the setter/closer disqualified the lead.
+   */
+  NGMI: {
+    event: "Disqualified",
+    customData: { ...OFFER_CONTENT, content_type: "dq" },
+  },
+  /** Opt-Out: the lead asked to stop contact. */
+  "Opt-Out": {
+    event: "Disqualified",
+    customData: { ...OFFER_CONTENT, content_type: "opt_out" },
   },
 };
 

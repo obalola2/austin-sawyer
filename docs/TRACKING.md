@@ -113,6 +113,8 @@ into CAPI `fn` / `ln` for better match quality.
 | **`Schedule`** (server) | Close webhook → CAPI | standard | n/a | lead status → `Booked`; `content_name: sales_call` |
 | **`DepositPaid`** (server) | Close webhook → CAPI | custom | n/a | lead status → `Deposit Paid`; no value |
 | **`Purchase`** (server) | Close webhook → CAPI | standard | n/a | lead status → `Closed`; value from the opportunity |
+| `NoShow` (server) | Close webhook → CAPI | custom | n/a | lead status → `No Show`; audience signal only, never an optimization event |
+| `Disqualified` (server) | Close webhook → CAPI | custom | n/a | lead status → `NGMI` (`content_type: dq`) or `Opt-Out` (`content_type: opt_out`); audience signal only, never an optimization event |
 
 Every browser event also lands in `window.dataLayer` with the full
 attribution payload merged in.
@@ -153,7 +155,7 @@ Campaign, Ad Set, Ad Name, Campaign ID, Adset ID, Ad ID, Funnel = Typeform)
 from the same hidden fields listed in §3. `CLOSE_API_KEY` here is read-only:
 `lib/close.ts` only GETs the lead and its opportunities for the relay below.
 
-### Close → CAPI: Schedule, DepositPaid, Purchase
+### Close → CAPI: Schedule, DepositPaid, Purchase, NoShow, Disqualified
 
 `app/api/webhooks/close/route.ts` + `lib/close.ts` (pure decision + read-only
 Close fetches). Same shape as caleb-lp's relay, with one deliberate difference:
@@ -193,6 +195,14 @@ header, non-hex or odd-length key → 401 for everything.
 | `Booked` | `Schedule` (standard) | `content_name: sales_call` |
 | `Deposit Paid` | `DepositPaid` (custom) | `content_name: qft_coaching`, `content_category: high_ticket`, no value |
 | `Closed` | `Purchase` (standard) | offer labels + `value`, `currency` from the opportunity |
+| `No Show` | `NoShow` (custom) | `content_name: qft_coaching`, `content_category: high_ticket`, no value |
+| `NGMI` | `Disqualified` (custom) | offer labels + `content_type: dq` (setter/closer disqualified the lead), no value |
+| `Opt-Out` | `Disqualified` (custom) | offer labels + `content_type: opt_out` (lead asked to stop contact), no value |
+
+`NGMI` and `Opt-Out` are two reasons for the same outcome and share one event
+name on purpose: one audience, one `event_id` per lead (`<lead_id>-Disqualified`);
+`content_type` keeps the reason. The Funnel gate (step 5) runs before every row,
+including these.
 
 Every event also carries `close_lead_id`, `close_status`, `lead_id` and the
 attribution read back off the lead (Source, Medium, Campaign, Ad Set, Ad Name,
@@ -226,6 +236,18 @@ info level with `no_opportunity_value`. A purchase with value 0 is never sent.
 The duplicate ledger (Close event id, per instance) is written BEFORE the lead
 fetch so a fast re-delivery is a `duplicate`; it is cleared on a transient
 fetch failure.
+
+### Audiences
+
+Four relayed events are the sources for exclusion audiences: `NoShow`,
+`Disqualified`, `Schedule` and `Purchase`. Build each in Ads Manager →
+Audiences → Create → Website → the pixel → the event name → 180 days, then
+exclude them from prospecting so people who already booked, bought, no-showed
+or were disqualified stop being served the ad.
+
+`NoShow` and `Disqualified` exist ONLY for this. They must never be selected as
+a campaign's optimization event: the algorithm would learn to find people who
+do not show up or do not qualify.
 
 ## 5. Local check
 
