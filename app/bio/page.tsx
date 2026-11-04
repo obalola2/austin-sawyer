@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Analytics, { BIO_CTA_ID } from "@/components/Analytics";
 import ApplyButton from "@/components/ApplyButton";
 import Footer from "@/components/Footer";
+import LiveChart from "@/components/LiveChart";
 import Wordmark from "@/components/Wordmark";
 import { BRAND } from "@/config/tracking";
 
@@ -89,8 +90,8 @@ function HeroChart() {
 }
 
 /**
- * Decorative card, ≥1100px only. A label and a sparkline; no price, no
- * percentage. Absolutely positioned inside the hero so it never shifts the
+ * Decorative card, ≥1100px only. A label, a LIVE readout and an animated
+ * random-walk line (components/LiveChart.tsx); no price, no percentage. Absolutely positioned inside the hero so it never shifts the
  * centered column.
  */
 function ChartCard() {
@@ -99,29 +100,12 @@ function ChartCard() {
       aria-hidden="true"
       className="absolute top-1/2 right-10 hidden w-[220px] -translate-y-1/2 rounded-[14px] border border-line-2 bg-surface p-5 shadow-[0_30px_80px_-40px_var(--accent-glow)] min-[1100px]:block"
     >
-      <div className="flex items-center justify-between">
-        <span className="font-display text-sm font-bold tracking-tight text-text">US30</span>
-        <span className="h-2 w-2 rounded-full bg-accent" />
-      </div>
-      <svg viewBox="0 0 180 64" className="mt-4 h-16 w-full" fill="none">
-        <defs>
-          <linearGradient id="bio-spark-fill" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0" stopColor="var(--accent)" stopOpacity="0.3" />
-            <stop offset="1" stopColor="var(--accent)" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        <path
-          d="M0 50 L18 44 L36 47 L54 36 L72 40 L90 28 L108 32 L126 20 L144 24 L162 12 L180 16 V64 H0 Z"
-          fill="url(#bio-spark-fill)"
-        />
-        <polyline
-          points="0,50 18,44 36,47 54,36 72,40 90,28 108,32 126,20 144,24 162,12 180,16"
-          stroke="var(--accent)"
-          strokeWidth="2"
-          strokeLinejoin="round"
-          strokeLinecap="round"
-        />
-      </svg>
+      <span className="font-display block text-sm font-bold tracking-tight text-text">US30</span>
+      <p className="mt-1 flex items-center gap-1.5 font-mono text-[10px] tracking-[0.12em] text-faint">
+        <span aria-hidden="true" className="live-dot" />
+        US30 &middot; LIVE
+      </p>
+      <LiveChart />
       <p className="mt-3 text-[11px] text-faint">Illustrative chart</p>
     </div>
   );
