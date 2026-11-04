@@ -151,17 +151,13 @@ export default function BioPage() {
                 A community of traders growing <span className="font-semibold text-accent">together.</span>
               </p>
 
-              <div id={BIO_CTA_ID} className="mt-7 flex flex-col items-center gap-3.5">
+              <div id={BIO_CTA_ID} className="mt-7 flex flex-col items-center">
                 <ApplyButton form="bio" variant="pill" button="hero">
                   Apply now
                   <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M5 12h14M13 6l6 6-6 6" />
                   </svg>
                 </ApplyButton>
-                <p className="flex items-center gap-2 text-sm text-faint">
-                  <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-accent" />
-                  Limited spots. Next cohort starts soon.
-                </p>
               </div>
             </div>
           </div>

@@ -160,11 +160,11 @@ describe("routes (production build)", () => {
       assert.match(html, /<a href="#community"[^>]*>Community<\/a>/);
       assert.doesNotMatch(html, /Performance|Resources/);
     });
-    it("hero: headline, two-line subhead with the accent word, CTA block, microcopy, US30 card", () => {
+    it("hero: headline, two-line subhead with the accent word, CTA block, no microcopy, US30 card", () => {
       assert.match(html, /Trading is hard when you’re doing it alone\./);
       assert.match(html, /Rules-based systematic trading\. Weekly accountability\.<br\/>A community of traders growing <span class="[^"]*text-accent[^"]*">together\.<\/span>/);
       assert.match(html, /id="bio-cta"/);
-      assert.match(html, /Limited spots\. Next cohort starts soon\./);
+      assert.doesNotMatch(html, /Limited spots/);
       assert.match(html, />US30</);
       assert.doesNotMatch(html, /US30[\s\S]{0,600}[+-]?\d+(\.\d+)?%/, "no fabricated percentage near the chart card");
     });
