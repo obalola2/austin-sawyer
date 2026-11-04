@@ -88,12 +88,16 @@ function HeroChart() {
   );
 }
 
-/** Desktop-only decorative card. A label and a sparkline; no price, no percentage. */
+/**
+ * Decorative card, ≥1100px only. A label and a sparkline; no price, no
+ * percentage. Absolutely positioned inside the hero so it never shifts the
+ * centered column.
+ */
 function ChartCard() {
   return (
     <div
       aria-hidden="true"
-      className="hidden w-[220px] rounded-[14px] border border-line-2 bg-surface p-5 shadow-[0_30px_80px_-40px_var(--accent-glow)] lg:block"
+      className="absolute top-1/2 right-10 hidden w-[220px] -translate-y-1/2 rounded-[14px] border border-line-2 bg-surface p-5 shadow-[0_30px_80px_-40px_var(--accent-glow)] min-[1100px]:block"
     >
       <div className="flex items-center justify-between">
         <span className="font-display text-sm font-bold tracking-tight text-text">US30</span>
@@ -150,7 +154,8 @@ export default function BioPage() {
         <section className="relative overflow-hidden">
           <div className="hero-glow" aria-hidden="true" />
           <HeroChart />
-          <div className="relative mx-auto w-full max-w-[1120px] px-4 pt-14 pb-16 sm:pt-20 sm:pb-24 lg:grid lg:grid-cols-[1fr_220px] lg:items-center lg:gap-10">
+          <ChartCard />
+          <div className="relative mx-auto w-full max-w-[1120px] px-4 pt-14 pb-16 sm:pt-20 sm:pb-24">
             <div className="flex flex-col items-center text-center">
               <h1 className="font-display max-w-[20ch] text-[2.125rem] font-bold leading-[1.08] tracking-[-0.02em] text-text sm:text-[2.875rem] md:text-[3.375rem]">
                 Trading is hard when you&rsquo;re doing it alone.
@@ -162,9 +167,12 @@ export default function BioPage() {
                 A community of traders growing <span className="font-semibold text-accent">together.</span>
               </p>
 
-              <div id={BIO_CTA_ID} className="mt-9 flex flex-col items-center gap-4 sm:mt-10">
+              <div id={BIO_CTA_ID} className="mt-7 flex flex-col items-center gap-3.5">
                 <ApplyButton form="bio" variant="pill" button="hero">
-                  Apply now <span aria-hidden="true">&rarr;</span>
+                  Apply now
+                  <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M5 12h14M13 6l6 6-6 6" />
+                  </svg>
                 </ApplyButton>
                 <p className="flex items-center gap-2 text-sm text-faint">
                   <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-accent" />
@@ -172,8 +180,6 @@ export default function BioPage() {
                 </p>
               </div>
             </div>
-
-            <ChartCard />
           </div>
         </section>
 
