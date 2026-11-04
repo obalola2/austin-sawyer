@@ -203,8 +203,8 @@ export default function BioPage() {
 
         {/* 4. Community / HQ strip */}
         <section id="community" className="anchor-section hq-strip border-y border-line">
-          <div className="mx-auto flex w-full max-w-[1120px] flex-col items-start gap-4 px-4 py-14 sm:py-20">
-            <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-faint">
+          <div className="mx-auto flex w-full max-w-[720px] flex-col items-center gap-4 px-4 py-14 text-center sm:py-20">
+            <p className="flex items-center justify-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-faint">
               <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-accent">
                 <path d="M12 22s7-6.3 7-12a7 7 0 1 0-14 0c0 5.7 7 12 7 12Z" />
                 <circle cx="12" cy="10" r="2.5" />
