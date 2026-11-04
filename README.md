@@ -18,7 +18,7 @@ Deploy: `vercel --scope blackpod` (preview) · `vercel --prod --scope blackpod`.
 Env vars are set in the Vercel project (`vercel env add <KEY> production`).
 
 - `app/page.tsx`: the VSL page, in order: wordmark · headline · subhead · VSL · CTA · footer
-- `app/bio`: the Instagram-bio page: same minus the VSL; opens the separate bio form (`NEXT_PUBLIC_TYPEFORM_ID_BIO`) with `cta_source: ig_bio`, `landing_path: /bio`; noindex
+- `app/bio`: the Instagram-bio page, no video: sticky nav (Approach / Community anchors + Apply now) · hero · three feature cards (`#approach`) · HQ strip (`#community`) · footer; both Apply now buttons open the separate bio form (`NEXT_PUBLIC_TYPEFORM_ID_BIO`) with `cta_source: ig_bio`, `landing_path: /bio`, and `cta_click` carries `cta_button: nav | hero`; noindex
 - `app/thank-you`: UX confirmation the VSL popup onSubmit redirects to after the Lead fires; mounts no analytics, fires nothing (docs/TRACKING.md §4)
 - `app/bio/thank-you`: confirmation for the bio form, same shell and copy as `/thank-you` on its own route so GA4 can split them; PageView only; noindex
 - `app/terms`, `app/privacy`: Algo Trades LLC, noindex

@@ -147,14 +147,57 @@ describe("routes (production build)", () => {
     assert.match(html, /id="vsl-frame"/);
     assert.doesNotMatch(html, NOINDEX);
   });
-  it("/bio: headline, bio subhead, CTA block, no video, noindex", async () => {
-    const { status, html } = await get("/bio");
-    assert.equal(status, 200);
-    assert.match(html, /Trading is hard when you’re doing it alone\./);
-    assert.match(html, /Apply below and a member of the team will reach out to walk you through how it works\./);
-    assert.match(html, /id="bio-cta"/);
-    assert.doesNotMatch(html, /vsl-frame|vidalytics/i);
-    assert.match(html, NOINDEX);
+  describe("/bio", () => {
+    let html;
+    before(async () => {
+      const r = await get("/bio");
+      assert.equal(r.status, 200);
+      html = r.html;
+    });
+    it("nav: wordmark, Approach + Community anchors, an Apply now button", () => {
+      assert.match(html, /Quant<span class="text-gold">Farming<\/span>/);
+      assert.match(html, /<a href="#approach"[^>]*>Approach<\/a>/);
+      assert.match(html, /<a href="#community"[^>]*>Community<\/a>/);
+      assert.doesNotMatch(html, /Performance|Resources/);
+    });
+    it("hero: headline, two-line subhead with the accent word, CTA block, microcopy, US30 card", () => {
+      assert.match(html, /Trading is hard when you’re doing it alone\./);
+      assert.match(html, /Rules-based systematic trading\. Weekly accountability\.<br\/>A community of traders growing <span class="[^"]*text-accent[^"]*">together\.<\/span>/);
+      assert.match(html, /id="bio-cta"/);
+      assert.match(html, /Limited spots\. Next cohort starts soon\./);
+      assert.match(html, />US30</);
+      assert.doesNotMatch(html, /US30[\s\S]{0,600}[+-]?\d+(\.\d+)?%/, "no fabricated percentage near the chart card");
+    });
+    it("two Apply now buttons, both wired to the bio form", () => {
+      const buttons = html.match(/<button[^>]*>Apply now/g) ?? [];
+      assert.equal(buttons.length, 2);
+    });
+    it("#approach: the three feature cards", () => {
+      assert.match(html, /<section id="approach"/);
+      for (const title of ["Rules-based systematic trading", "Weekly accountability", "Trader community"]) {
+        assert.match(html, new RegExp(`<h3[^>]*>${title}</h3>`));
+      }
+      assert.match(html, /Proven strategies\. Clear rules\. Remove emotion\. Trade with structure\./);
+      assert.match(html, /Stay consistent with weekly check-ins, performance reviews, and real accountability\./);
+      assert.match(html, /Connect\. Share\. Grow\. Surround yourself with serious traders on the same path\./);
+    });
+    it("#community: HQ strip", () => {
+      assert.match(html, /<section id="community"/);
+      assert.match(html, /QuantFarming HQ · Scottsdale, Arizona/);
+      assert.match(html, /A community built in the desert\. Focused on discipline, consistency, and long-term growth\./);
+    });
+    it("footer: Terms, Privacy, the Algo Trades LLC disclaimer", () => {
+      assert.match(html, /href="\/terms"/);
+      assert.match(html, /href="\/privacy"/);
+      assert.match(html, /Algo Trades LLC/);
+      assert.match(html, /Educational content only\. Not financial advice/);
+    });
+    it("no VSL frame, no video, no team section, no em dashes, noindex", () => {
+      assert.doesNotMatch(html, /vsl-frame|vidalytics|<video/i);
+      assert.doesNotMatch(html, /Meet the team/i);
+      assert.doesNotMatch(html, /—/);
+      assert.match(html, NOINDEX);
+    });
   });
   it("/bio/thank-you: same copy as /thank-you, no video, noindex", async () => {
     const a = await get("/thank-you");

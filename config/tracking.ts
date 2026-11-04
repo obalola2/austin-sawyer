@@ -103,6 +103,12 @@ export type HiddenField = (typeof HIDDEN_FIELDS)[number];
 /** Closed union: a typo here would open an unwatched bucket in reporting. */
 export type CtaSource = "hero" | "ig_bio";
 
+/**
+ * Which control on the page was clicked. Rides on cta_click as `cta_button`
+ * ONLY (event params); never a hidden field, never part of cta_source.
+ */
+export type CtaButton = "hero" | "nav";
+
 /* ── application forms ───────────────────────────────────────────────────── */
 
 /**

@@ -41,6 +41,8 @@
 html {
   color-scheme: dark;
   background: var(--bg);
+  /* In-page anchors (/bio nav). Reduced motion resets this below. */
+  scroll-behavior: smooth;
 }
 
 body {
@@ -108,6 +110,121 @@ body {
 }
 .btn-primary:active {
   transform: translateY(1px);
+}
+
+/* Pill CTAs (/bio): solid hero pill, hairline nav pill. Same accent. */
+.btn-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 48px;
+  padding: 0 1.5rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1rem;
+  letter-spacing: -0.005em;
+  border: 1px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 0 0 1px rgba(91, 157, 255, 0.25), 0 10px 40px -12px var(--accent-glow);
+  transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease,
+    transform 0.15s ease, box-shadow 0.18s ease;
+}
+.btn-pill:hover {
+  background: var(--accent-hover);
+}
+.btn-pill:active {
+  transform: translateY(1px);
+}
+.btn-pill--outline {
+  min-height: 40px;
+  padding: 0 1.125rem;
+  background: transparent;
+  color: var(--text);
+  border-color: var(--line-2);
+  font-size: 0.9375rem;
+  box-shadow: none;
+}
+.btn-pill--outline:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+/* ── /bio layout ────────────────────────────────────────────────────────── */
+.site-nav {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.nav-link {
+  color: var(--muted);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  padding: 0.375rem 0.125rem;
+  border-bottom: 1px solid transparent;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+.nav-link:hover {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+/* Anchor targets clear the sticky nav. */
+.anchor-section {
+  scroll-margin-top: 5rem;
+}
+
+/* Faint chart texture behind the hero: a few candles and a line, barely there. */
+.hero-chart {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: var(--accent);
+  opacity: 0.07;
+  mask-image: radial-gradient(ellipse at 50% 40%, #000 20%, transparent 75%);
+  -webkit-mask-image: radial-gradient(ellipse at 50% 40%, #000 20%, transparent 75%);
+}
+.hero-chart svg {
+  width: 100%;
+  height: 100%;
+}
+
+.feature-card {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  padding: 1.5rem 1.5rem 1.75rem;
+  transition: border-color 0.18s ease;
+}
+.feature-card:hover {
+  border-color: var(--line-2);
+}
+.feature-card::after {
+  content: "";
+  position: absolute;
+  left: 1.5rem;
+  bottom: 0;
+  width: 2.5rem;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+/* HQ strip: dark band with a warm, desert-toned wash on the right. */
+.hq-strip {
+  background:
+    radial-gradient(ellipse at 85% 50%, rgba(231, 190, 110, 0.1) 0%, transparent 55%),
+    radial-gradient(ellipse at 10% 100%, rgba(91, 157, 255, 0.08) 0%, transparent 50%),
+    linear-gradient(180deg, #0a0c0f 0%, #07080a 100%);
 }
 
 /* ── Quiet links ────────────────────────────────────────────────────────── */

@@ -103,10 +103,10 @@ into CAPI `fn` / `ln` for better match quality.
 | Event | Where | Meta | GA4 | Notes |
 |---|---|---|---|---|
 | `PageView` | every route | standard | ✓ | `once()` per page load |
-| `ViewContent` | `/`, `/bio` | standard | ✓ | `/`: VSL frame ≥50% visible, `content_name: vsl`; `/bio`: CTA block ≥50% visible, `content_name: bio` |
+| `ViewContent` | `/`, `/bio` | standard | ✓ | `/`: VSL frame ≥50% visible, `content_name: vsl`; `/bio`: hero CTA block ≥50% visible, `content_name: bio` |
 | `vsl_play` | `/` | custom | ✓ | first `play` on the Vidalytics `<video>`; never on `/bio` or `/bio/thank-you` (no video) |
 | `vsl_watch_25/50/75/100` | `/` | custom | ✓ | `timeupdate` ratio; 100 at ≥95% or `ended` |
-| `cta_click` | `/`, `/bio` | custom | ✓ | `cta_source: hero` on `/`, `ig_bio` on `/bio` |
+| `cta_click` | `/`, `/bio` | custom | ✓ | `cta_source: hero` on `/`, `ig_bio` on `/bio`; on `/bio` also `cta_button: nav \| hero` (params only, never a hidden field) |
 | `application_start` | `/`, `/bio` | custom | ✓ | Typeform popup `onReady`, same `cta_source` |
 | **`Lead`** | `/`, `/bio` popup `onSubmit` | standard | ✓ | browser half, immediate; `event_id` = hidden field |
 | **`Lead`** (server) | webhook → CAPI | standard | n/a | **source of truth**; same `event_id` → deduped |
