@@ -12,12 +12,14 @@ import { WEBINAR_START_MS, webinarWhen } from "@/lib/webinar";
 
 // /webinar: registration page for the live training. ALL copy, dates and
 // numbers come from data/webinar.ts. Top to bottom: sticky nav · hero (video,
-// CTA, countdown) · gold stat strip · what you'll learn · host · members
-// proof · Black Friday offer · final CTA · footer.
+// CTA, countdown) · gold stat strip + risk line · what you'll learn · who it
+// is for (two columns + CTA) · host · members proof (testimonials +
+// screenshot slots) · Black Friday offer · urgency close (countdown + CTA) ·
+// footer.
 //
 // Every "Save my seat" opens the webinar Typeform (NEXT_PUBLIC_TYPEFORM_ID_WEBINAR)
 // with cta_source forced to "webinar" and landing_path forced to "/webinar";
-// cta_click says which button (cta_button: nav | hero | final) in its params
+// cta_click says which button (cta_button: nav | hero | mid | final) in its params
 // only. Until that env is set the buttons show a "Registration opens soon"
 // toast. Same tracking spine as /, plus WebinarRegistration next to the Lead
 // (lib/typeform.ts). Never indexed (app/webinar/layout.tsx).
@@ -36,13 +38,39 @@ function Arrow() {
   );
 }
 
+/** The nav pill is the bare button; every other one carries the microcopy under it. */
 function SeatButton({ button }: { button: CtaButton }) {
   const nav = button === "nav";
-  return (
+  const el = (
     <ApplyButton form="webinar" variant={nav ? "outline" : "pill"} button={button} unsetNotice={UNSET_NOTICE}>
       {WEBINAR.ctaLabel}
       {nav ? null : <Arrow />}
     </ApplyButton>
+  );
+  if (nav) return el;
+  return (
+    <div className="flex w-full flex-col items-center gap-3">
+      {el}
+      <p data-cta-microcopy="" className="text-sm text-faint">
+        {WEBINAR.ctaMicrocopy}
+      </p>
+    </div>
+  );
+}
+
+function Check() {
+  return (
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="mt-[3px] flex-none text-accent">
+      <path d="M5 12.5l4.5 4.5L19 7.5" />
+    </svg>
+  );
+}
+
+function Cross() {
+  return (
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="mt-[3px] flex-none text-faint">
+      <path d="M6 6l12 12M18 6L6 18" />
+    </svg>
   );
 }
 
@@ -51,8 +79,9 @@ const H2 =
   "font-display max-w-[24ch] text-[1.625rem] font-bold leading-[1.1] tracking-[-0.02em] text-text sm:text-[2.125rem] md:text-[2.375rem]";
 
 export default function WebinarPage() {
-  const { learn, host, proof, offer, final } = WEBINAR;
+  const { learn, fit, host, proof, offer, final } = WEBINAR;
   const whenLine = `${webinarWhen.dateLong} · ${webinarWhen.time}`;
+  const countdownLabel = `Time until the live training starts, ${whenLine}`;
 
   return (
     <>
@@ -85,8 +114,9 @@ export default function WebinarPage() {
               </span>
             </p>
 
-            <h1 className="font-display mt-6 max-w-[19ch] text-[2rem] font-bold leading-[1.06] tracking-[-0.028em] text-white sm:text-[2.75rem] md:text-[3.5rem]">
-              {WEBINAR.headline} <span className="text-accent">{WEBINAR.headlineAccent}</span>
+            <h1 className="font-display mt-6 max-w-[24ch] text-[1.75rem] font-bold leading-[1.1] tracking-[-0.025em] text-white sm:text-[2.375rem] md:text-[2.875rem]">
+              {WEBINAR.headlineLead} {WEBINAR.systemName} <span className="text-accent">{WEBINAR.headlineAccent}</span>
+              {WEBINAR.headlineRest}
             </h1>
 
             <p className="mt-5 max-w-[52ch] text-[1.0625rem] leading-relaxed text-muted sm:text-lg">{WEBINAR.sub}</p>
@@ -101,7 +131,7 @@ export default function WebinarPage() {
             <p className="font-jb mt-4 text-[13px] text-muted">
               {whenLine} · {WEBINAR.platform}, free
             </p>
-            <Countdown targetMs={WEBINAR_START_MS} label={`Time until the live training starts, ${whenLine}`} />
+            <Countdown targetMs={WEBINAR_START_MS} label={countdownLabel} />
           </div>
         </section>
 
@@ -114,6 +144,9 @@ export default function WebinarPage() {
             </div>
           ))}
         </section>
+        <p data-risk-line="" className="px-4 pt-4 text-center text-[13px] text-faint">
+          {WEBINAR.riskLine}
+        </p>
 
         <div className={WRAP}>
           {/* 4. What you'll learn */}
@@ -133,7 +166,39 @@ export default function WebinarPage() {
             </div>
           </section>
 
-          {/* 5. Your host */}
+          {/* 5. Who it is for, then the second CTA */}
+          <section data-section="fit" className="pb-14 sm:pb-[70px]">
+            <h2 className={H2}>{fit.heading}</h2>
+            <div className="mt-8 grid gap-4 md:grid-cols-2">
+              <article data-fit="yes" className="w-card sm:p-[26px]">
+                <h3 className="font-display text-lg font-bold leading-snug text-text">{fit.yes.title}</h3>
+                <ul className="mt-4 space-y-3">
+                  {fit.yes.bullets.map((b) => (
+                    <li key={b} className="flex gap-3 text-[15px] leading-relaxed text-text">
+                      <Check />
+                      <span>{b}</span>
+                    </li>
+                  ))}
+                </ul>
+              </article>
+              <article data-fit="no" className="w-card sm:p-[26px]">
+                <h3 className="font-display text-lg font-bold leading-snug text-text">{fit.no.title}</h3>
+                <ul className="mt-4 space-y-3">
+                  {fit.no.bullets.map((b) => (
+                    <li key={b} className="flex gap-3 text-[15px] leading-relaxed text-muted">
+                      <Cross />
+                      <span>{b}</span>
+                    </li>
+                  ))}
+                </ul>
+              </article>
+            </div>
+            <div className="mt-9">
+              <SeatButton button="mid" />
+            </div>
+          </section>
+
+          {/* 6. Your host */}
           <section data-section="host" className="pb-14 sm:pb-[70px]">
             <p className="mono-label font-jb">{host.label}</p>
             <div className="mt-8 grid items-center gap-7 md:grid-cols-[260px_1fr] md:gap-9">
@@ -154,7 +219,7 @@ export default function WebinarPage() {
             </div>
           </section>
 
-          {/* 6. Members proof */}
+          {/* 7. Members proof: testimonials, then screenshot slots */}
           <section data-section="proof" className="pb-14 text-center sm:pb-[70px]">
             <p className="mono-label font-jb">{proof.label}</p>
             <h2 className={`${H2} mx-auto mt-3.5`}>{proof.heading}</h2>
@@ -174,9 +239,23 @@ export default function WebinarPage() {
                 </figure>
               ))}
             </div>
+            <div className="mt-4 grid gap-4 sm:grid-cols-3">
+              {proof.screenshots.map((shot, i) => (
+                <div key={shot.src || i} data-screenshot="" className="relative aspect-[4/3] overflow-hidden rounded-[14px] border border-line-2 bg-[#313338]/25">
+                  {shot.src ? (
+                    <Image src={shot.src} alt={shot.alt} fill sizes="(min-width: 640px) 330px, 100vw" className="object-cover object-top" />
+                  ) : (
+                    <span className="font-jb absolute inset-0 grid place-items-center text-[10.5px] tracking-[0.06em] text-faint">
+                      [SCREENSHOT]
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+            <p className="mx-auto mt-5 max-w-[60ch] text-[13px] leading-relaxed text-faint">{proof.disclaimer}</p>
           </section>
 
-          {/* 7. Black Friday offer */}
+          {/* 8. Black Friday offer */}
           <section data-section="offer" className="pb-4">
             <div className="offer-card grid items-center gap-7 p-6 sm:p-10 md:grid-cols-[1fr_auto]">
               <div>
@@ -197,20 +276,23 @@ export default function WebinarPage() {
             </div>
           </section>
 
-          {/* 8. Final CTA */}
+          {/* 9. Urgency close */}
           <section data-section="final" className="flex flex-col items-center py-16 text-center sm:py-20">
             <h2 className={H2}>
-              {final.headingLead} {webinarWhen.weekday}.
+              {webinarWhen.weekday}, {webinarWhen.monthDay} at {webinarWhen.time}, {final.headingTail}
             </h2>
-            <p className="mt-4 mb-7 max-w-[52ch] text-[1.0625rem] text-muted sm:text-lg">{final.sub}</p>
-            <SeatButton button="final" />
-            <p className="font-jb mt-4 text-[13px] text-muted">{whenLine}</p>
+            <p className="mt-4 max-w-[52ch] text-[1.0625rem] text-muted sm:text-lg">{final.sub}</p>
+            <Countdown targetMs={WEBINAR_START_MS} label={countdownLabel} />
+            <div className="mt-8 w-full">
+              <SeatButton button="final" />
+            </div>
+            <p className="font-jb mt-4 text-[13px] text-muted">{final.note}</p>
           </section>
         </div>
       </main>
 
-      {/* 9. Footer */}
-      <Footer />
+      {/* 10. Footer */}
+      <Footer riskLine={WEBINAR.riskLine} />
     </>
   );
 }

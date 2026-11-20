@@ -39,12 +39,22 @@ export const WEBINAR = {
   /* ── hero ──────────────────────────────────────────────────────────────── */
 
   eyebrow: "Free live training",
-  /** The h1 is `headline` followed by `headlineAccent` in blue. */
-  headline: "See the system that trades the markets for you,",
-  headlineAccent: "live.",
+  /** [SYSTEM NAME] the name of the method, for Sawyer to fill. Printed in the h1. */
+  systemName: "[SYSTEM NAME]",
+  /**
+   * The h1 reads: "<headlineLead> <systemName> <headlineAccent><headlineRest>",
+   * with `headlineAccent` in blue.
+   */
+  headlineLead: "See the",
+  headlineAccent: "live",
+  headlineRest: ": the rules-based system QuantFarming traders run without watching charts all day.",
   sub: "A free live session with Sawyer on the rules-based algorithm QuantFarming traders run, plus a Black Friday offer you can only get by showing up.",
   /** Label on every registration button. */
   ctaLabel: "Save my seat",
+  /** Small line under every registration button on the page (not the nav pill). */
+  ctaMicrocopy: "Free to attend · Live only",
+  /** Printed directly under the stat strip and inside the footer disclaimer. */
+  riskLine: "Most traders lose money.",
 
   /* ── gold stat strip (exactly 3) ───────────────────────────────────────── */
 
@@ -80,6 +90,30 @@ export const WEBINAR = {
     ],
   },
 
+  /* ── who it is for (two columns, 4 bullets each), then a CTA ───────────── */
+
+  fit: {
+    heading: "Read both sides before you decide.",
+    yes: {
+      title: "Take a seat if",
+      bullets: [
+        "You’re tired of inconsistent results.",
+        "You want rules instead of guesses.",
+        "You’ve been burned by courses that teach theory.",
+        "You’re willing to follow a system.",
+      ],
+    },
+    no: {
+      title: "Skip this one if",
+      bullets: [
+        "You want fast money.",
+        "You want someone to trade for you with no involvement.",
+        "You won’t do the setup.",
+        "You’re not ready to review your own losing trades honestly.",
+      ],
+    },
+  },
+
   /* ── your host ─────────────────────────────────────────────────────────── */
 
   host: {
@@ -108,6 +142,18 @@ export const WEBINAR = {
       { quote: "[TESTIMONIAL]", name: "Paul", note: "Funded account" },
       { quote: "[TESTIMONIAL]", name: "Alek", note: "Member" },
     ],
+    /**
+     * [SCREENSHOT] exactly 3 real member screenshots (Discord), with
+     * permission. `src` is a path under /public, e.g. "/proof/win-1.png" for
+     * public/proof/win-1.png; `alt` describes what the screenshot says.
+     * Empty `src` → a labelled placeholder slot is shown instead.
+     */
+    screenshots: [
+      { src: "", alt: "" },
+      { src: "", alt: "" },
+      { src: "", alt: "" },
+    ],
+    disclaimer: "Testimonials are from members. Results vary. Nothing here is a promise of profit.",
   },
 
   /* ── Black Friday offer ────────────────────────────────────────────────── */
@@ -122,12 +168,18 @@ export const WEBINAR = {
     terms: `The offer is only opened during the session and closes ${OFFER_DEADLINE}. Register, show up, and it’s yours.`,
   },
 
-  /* ── final CTA ─────────────────────────────────────────────────────────── */
+  /* ── final CTA (urgency close) ─────────────────────────────────────────── */
 
   final: {
-    /** Printed as "<headingLead> <weekday>." with the weekday from startsAt. */
-    headingLead: "Save your seat for",
-    sub: "Free, online, about an hour. Replay goes only to people who registered.",
+    /**
+     * The heading is "<weekday>, <Mon D> at <time>, <headingTail>", with the
+     * date and time taken from startsAt (e.g. "Tuesday, Nov 24 at [TIME] ET,
+     * and then it’s gone").
+     */
+    headingTail: "and then it’s gone",
+    sub: "The session streams once. The replay is not guaranteed. Register or miss it.",
+    /** Small line under the button's microcopy. */
+    note: "Join link sent by email and text.",
   },
 
   /* ── /webinar/thank-you ────────────────────────────────────────────────── */

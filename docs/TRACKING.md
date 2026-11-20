@@ -112,7 +112,7 @@ into CAPI `fn` / `ln` for better match quality.
 | `ViewContent` | `/`, `/bio`, `/webinar` | standard | ✓ | `/`: VSL frame ≥50% visible, `content_name: vsl`; `/bio`: hero CTA block ≥50% visible, `content_name: bio`; `/webinar`: hero video frame ≥50% visible, `content_name: webinar` |
 | `vsl_play` | `/`, `/webinar` | custom | ✓ | first `play` on the Vidalytics `<video>`; never on `/bio`, `/bio/thank-you` (no video) or `/webinar/thank-you` (untracked embed) |
 | `vsl_watch_25/50/75/100` | `/`, `/webinar` | custom | ✓ | `timeupdate` ratio; 100 at ≥95% or `ended` |
-| `cta_click` | `/`, `/bio`, `/webinar` | custom | ✓ | `cta_source: hero` on `/`, `ig_bio` on `/bio`, `webinar` on `/webinar`; on `/bio` also `cta_button: nav \| hero`, on `/webinar` `cta_button: nav \| hero \| final` (params only, never a hidden field) |
+| `cta_click` | `/`, `/bio`, `/webinar` | custom | ✓ | `cta_source: hero` on `/`, `ig_bio` on `/bio`, `webinar` on `/webinar`; on `/bio` also `cta_button: nav \| hero`, on `/webinar` `cta_button: nav \| hero \| mid \| final` (params only, never a hidden field) |
 | `application_start` | `/`, `/bio`, `/webinar` | custom | ✓ | Typeform popup `onReady`, same `cta_source` |
 | **`Lead`** | `/`, `/bio`, `/webinar` popup `onSubmit` | standard | ✓ | browser half, immediate; `event_id` = hidden field |
 | `WebinarRegistration` | `/webinar` popup `onSubmit` | custom | ✓ | browser only, fired right after the Lead with the SAME `event_id`; `cta_source: webinar` |
@@ -259,19 +259,21 @@ do not show up or do not qualify.
 ## 5. Webinar (`/webinar`, `/webinar/thank-you`)
 
 **Content lives in one file: `data/webinar.ts`.** Date and time (`startsAt`,
-ISO with offset), platform label, headline, sub, the 3 stats, the 4 "what
-you'll learn" cards, host bio and photo path, 3 testimonials, the Black Friday
-offer (amount, deadline, terms) and the CTA label. Unknowns are marked in
-`[BRACKETS]` (`[TIME]`, `[DEADLINE]`, `[9-fig]`, `[XXX]`, `[HOST BIO]`,
-`[TESTIMONIAL]`, `[HEADSHOT]`): search the file for `[` before launch. The
+ISO with offset), platform label, headline (incl. the system name), sub, the
+3 stats, the 4 "what you'll learn" cards, the two "Read both sides" lists, host
+bio and photo path, 3 testimonials, 3 member screenshot paths, the Black
+Friday offer (amount, deadline, terms), the urgency close, the risk line and
+the CTA label + microcopy. Unknowns are marked in `[BRACKETS]` (`[TIME]`,
+`[DEADLINE]`, `[SYSTEM NAME]`, `[9-fig]`, `[XXX]`, `[HOST BIO]`,
+`[TESTIMONIAL]`, `[SCREENSHOT]`, `[HEADSHOT]`): search the file for `[` before launch. The
 weekday, every printed date, the countdown and both calendar exports are
 derived from `startsAt` (`lib/webinar.ts`). The time prints as `[TIME] ET`
 until `timeConfirmed` is set to `true`; the countdown and calendar links use
 `startsAt` either way, so set the real time before the form goes live.
 
-**Registration.** Every "Save my seat" (nav, hero, final) is an `ApplyButton`
-on the `webinar` form: `cta_click` (`cta_source: webinar`, `cta_button: nav |
-hero | final`) → Typeform popup with the same 16 hidden fields, `cta_source`
+**Registration.** Every "Save my seat" (nav, hero, mid = under the "Read both
+sides" columns, final) is an `ApplyButton` on the `webinar` form: `cta_click`
+(`cta_source: webinar`, `cta_button: nav | hero | mid | final`) → Typeform popup with the same 16 hidden fields, `cta_source`
 forced to `webinar` and `landing_path` forced to `/webinar` → `onSubmit` fires
 the browser `Lead` (standard) and then `WebinarRegistration` (custom) with the
 same `event_id` → 800ms → `/webinar/thank-you`. With
@@ -319,7 +321,7 @@ npm test
 # file also GETs /, /bio, /thank-you, /bio/thank-you, /webinar, /webinar/thank-you and
 # /webinar/calendar.ics from the production server and checks copy, noindex and where the
 # video frame appears; for /webinar: every section present and in order against
-# data/webinar.ts, three Save my seat buttons, the countdown, no "Meet the team", no em
+# data/webinar.ts, four Save my seat buttons with their microcopy, both countdowns, the risk line, no "Meet the team", no em
 # dashes; for the thank-you page: the calendar links match startsAt. The Close tests cover signature incl.
 # odd-length key, every preflight skip, the status map, event_id collapsing, match keys
 # and fbc rebuild, opportunity value and skips, the Funnel gate, UTC event_time and the
