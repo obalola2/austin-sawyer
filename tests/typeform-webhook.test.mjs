@@ -2,7 +2,8 @@
 // Meta is left unconfigured on purpose: an accepted submission then answers
 // 200 {ok:false, capi:false, reason:"missing config", form, event_id,
 // event_source_url}, which is enough to prove the signature check, the
-// two-form gate and the event_id / landing_path round trip.
+// three-form gate and the event_id / landing_path round trip. The same server
+// is also used to GET every page route, incl. /webinar and its calendar file.
 //
 //   npm test          (pretest runs `next build`)
 //
@@ -12,6 +13,7 @@ import { spawn } from "node:child_process";
 import { createHmac } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { WEBINAR } from "../data/webinar.ts";
 
 const PORT = 3136;
 const SECRET = "typeform-test-secret";
@@ -30,7 +32,8 @@ if (existsSync(envFile)) {
 }
 const VSL_ID = process.env.NEXT_PUBLIC_TYPEFORM_ID || "tfVslTestForm";
 const BIO_ID = process.env.NEXT_PUBLIC_TYPEFORM_ID_BIO || "tfBioTestForm";
-assert.notEqual(VSL_ID, BIO_ID, "the two form ids must differ");
+const WEBINAR_ID = process.env.NEXT_PUBLIC_TYPEFORM_ID_WEBINAR || "tfWebinarTestForm";
+assert.equal(new Set([VSL_ID, BIO_ID, WEBINAR_ID]).size, 3, "the three form ids must differ");
 // Same rule for the origin behind event_source_url (lib/site-url.ts).
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://apply.example.test";
 const ORIGIN = SITE_URL.replace(/\/$/, "");
@@ -54,7 +57,7 @@ async function waitFor(url, ms = 30000) {
 
 let app;
 before(async () => {
-  app = startApp(PORT, { TYPEFORM_WEBHOOK_SECRET: SECRET, NEXT_PUBLIC_TYPEFORM_ID: VSL_ID, NEXT_PUBLIC_TYPEFORM_ID_BIO: BIO_ID });
+  app = startApp(PORT, { TYPEFORM_WEBHOOK_SECRET: SECRET, NEXT_PUBLIC_TYPEFORM_ID: VSL_ID, NEXT_PUBLIC_TYPEFORM_ID_BIO: BIO_ID, NEXT_PUBLIC_TYPEFORM_ID_WEBINAR: WEBINAR_ID });
   await waitFor(`http://localhost:${PORT}/api/webhooks/typeform`);
 });
 after(() => app?.kill());
@@ -73,6 +76,8 @@ function submission({ formId = VSL_ID, hidden = {}, mutate } = {}) {
 }
 const bioSubmission = ({ hidden = {}, ...rest } = {}) =>
   submission({ formId: BIO_ID, hidden: { cta_source: "ig_bio", landing_path: "/bio", ...hidden }, ...rest });
+const webinarSubmission = ({ hidden = {}, ...rest } = {}) =>
+  submission({ formId: WEBINAR_ID, hidden: { cta_source: "webinar", landing_path: "/webinar", ...hidden }, ...rest });
 function sign(body, secret = SECRET) {
   return { "typeform-signature": "sha256=" + createHmac("sha256", secret).update(body).digest("base64") };
 }
@@ -116,6 +121,15 @@ describe("form gate", () => {
     const r = await post(bioSubmission());
     assert.equal(r.status, 200);
     assert.equal(r.json.form, "bio");
+  });
+  it("accepts the webinar form and says so", async () => {
+    const r = await post(webinarSubmission());
+    assert.equal(r.status, 200);
+    assert.equal(r.json.form, "webinar");
+  });
+  it("401 for the webinar form signed with another secret (same shared secret)", async () => {
+    const body = webinarSubmission();
+    assert.equal((await post(body, { headers: sign(body, "wrong") })).status, 401);
   });
   it("skips any other form id with 200", async () => {
     assert.deepEqual((await post(submission({ formId: "SOMEOTHERFORM" }))).json, { ok: true, skipped: "unknown_form" });
@@ -199,6 +213,142 @@ describe("routes (production build)", () => {
       assert.match(html, NOINDEX);
     });
   });
+  describe("/webinar", () => {
+    // React escapes text and splits adjacent text nodes with <!-- -->.
+    const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#x27;");
+    const has = (html, text, msg) => assert.ok(html.includes(esc(text)), msg ?? `missing: ${text}`);
+    const count = (html, re) => (html.match(re) ?? []).length;
+    let html;
+    before(async () => {
+      const r = await get("/webinar");
+      assert.equal(r.status, 200);
+      html = r.html.replaceAll("<!-- -->", "");
+    });
+    it("nav: wordmark, pulsing red-dot Live pill with the date, Save my seat", () => {
+      assert.match(html, /Quant<span class="text-gold">Farming<\/span>/);
+      assert.match(html, /<header class="site-nav webinar-nav">[\s\S]*?class="rec-dot"[\s\S]*?Live · <\/span>Nov 24[\s\S]*?<button[^>]*btn-pill--outline[^>]*>Save my seat[\s\S]*?<\/header>/);
+    });
+    it("hero: eyebrow with date and time, h1 with the accent word in blue, sub, video frame", () => {
+      has(html, `${WEBINAR.eyebrow} · Tue, Nov 24 · [TIME] ET`);
+      assert.ok(html.includes(`${esc(WEBINAR.headline)} <span class="text-accent">${esc(WEBINAR.headlineAccent)}</span></h1>`), "h1");
+      has(html, WEBINAR.sub);
+      assert.match(html, /id="vsl-frame"/);
+      has(html, "Tuesday, November 24 · [TIME] ET · Online, free");
+    });
+    it("the weekday is derived from startsAt (Nov 24, 2026 is a Tuesday)", () => {
+      assert.doesNotMatch(html, /Monday|Mon, /);
+      has(html, `${WEBINAR.final.headingLead} Tuesday.`);
+    });
+    it("countdown renders: a timer with four cells, placeholders until the client clock runs", () => {
+      const timer = html.match(/<div role="timer"[^>]*data-countdown=""[^>]*>([\s\S]*?)<\/div><\/div>/);
+      assert.ok(timer, "timer present");
+      assert.equal(count(timer[0], /class="count-cell"/g), 4);
+      for (const unit of ["days", "hrs", "min", "sec"]) assert.match(timer[0], new RegExp(`<small>${unit}</small>`));
+      assert.equal(count(timer[0], />--<\/b>/g), 4);
+    });
+    it("three Save my seat buttons (nav, hero, final)", () => {
+      assert.equal(count(html, /<button[^>]*>Save my seat/g), 3);
+    });
+    it("sections in order: hero, stats, learn, host, proof, offer, final, then the footer", () => {
+      const order = [...html.matchAll(/data-section="([a-z]+)"/g)].map((m) => m[1]);
+      assert.deepEqual(order, ["hero", "stats", "learn", "host", "proof", "offer", "final"]);
+      assert.ok(html.indexOf("<footer") > html.indexOf('data-section="final"'));
+    });
+    it("stat strip: the 3 stats from data/webinar.ts, values in gold", () => {
+      assert.equal(WEBINAR.stats.length, 3);
+      assert.equal(count(html, /data-stat=""/g), 3);
+      for (const s of WEBINAR.stats) {
+        const cell = html.match(new RegExp(`<b class="([^"]*)">${esc(s.value).replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}</b>`));
+        assert.ok(cell, `stat value: ${s.value}`);
+        assert.match(cell[1], /text-gold/);
+        has(html, s.label);
+      }
+    });
+    it("what you'll learn: 4 cards", () => {
+      has(html, WEBINAR.learn.label);
+      has(html, WEBINAR.learn.heading);
+      assert.equal(WEBINAR.learn.cards.length, 4);
+      assert.equal(count(html, /data-learn-card=""/g), 4);
+      for (const c of WEBINAR.learn.cards) { has(html, c.title); has(html, c.body); }
+    });
+    it("host: name, role, bio", () => {
+      has(html, WEBINAR.host.label);
+      has(html, WEBINAR.host.name);
+      has(html, WEBINAR.host.role);
+      has(html, WEBINAR.host.bio);
+    });
+    it("members proof: 3 testimonials", () => {
+      has(html, WEBINAR.proof.heading);
+      assert.equal(WEBINAR.proof.testimonials.length, 3);
+      assert.equal(count(html, /data-testimonial=""/g), 3);
+      for (const t of WEBINAR.proof.testimonials) { has(html, t.quote); has(html, t.name); }
+    });
+    it("offer: the big gold $1,000 OFF, deadline and terms", () => {
+      assert.match(html, /<span class="[^"]*text-gold[^"]*">\$1,000 OFF<\/span>/);
+      has(html, WEBINAR.offer.tag);
+      has(html, WEBINAR.offer.heading);
+      has(html, WEBINAR.offer.terms);
+      has(html, `Closes ${WEBINAR.offer.deadline}`);
+    });
+    it("final CTA and the existing footer", () => {
+      has(html, WEBINAR.final.sub);
+      assert.match(html, /href="\/terms"/);
+      assert.match(html, /href="\/privacy"/);
+      assert.match(html, /Algo Trades LLC/);
+    });
+    it("no team section, no em dashes, noindex", () => {
+      assert.doesNotMatch(html, /Meet the team/i);
+      assert.doesNotMatch(html, /—/);
+      assert.match(html, NOINDEX);
+    });
+  });
+  describe("/webinar/thank-you", () => {
+    let html;
+    before(async () => {
+      const r = await get("/webinar/thank-you");
+      assert.equal(r.status, 200);
+      html = r.html.replaceAll("<!-- -->", "");
+    });
+    it("You're registered, the date and time, the reminder line", () => {
+      assert.match(html, /<h1[^>]*>You’re registered\.<\/h1>/);
+      assert.ok(html.includes("Tuesday, November 24 · [TIME] ET"));
+      assert.ok(html.includes("Check your phone and inbox for the reminder."));
+    });
+    it("Add to calendar: a Google link and the .ics download, both from data/webinar.ts", () => {
+      const g = html.match(/href="(https:\/\/calendar\.google\.com\/calendar\/render\?[^"]+)"/);
+      assert.ok(g, "google link");
+      const q = new URL(g[1].replaceAll("&amp;", "&")).searchParams;
+      assert.equal(q.get("action"), "TEMPLATE");
+      assert.equal(q.get("text"), WEBINAR.calendar.title);
+      const iso = (s) => `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 11)}:${s.slice(11, 13)}:${s.slice(13)}`;
+      const [from, to] = q.get("dates").split("/").map((s) => Date.parse(iso(s)));
+      assert.equal(from, Date.parse(WEBINAR.startsAt));
+      assert.equal(to - from, WEBINAR.durationMinutes * 60_000);
+      assert.match(html, /<a href="\/webinar\/calendar\.ics" download="[^"]+\.ics"/);
+    });
+    it("While you wait block with the video frame; no CTA, no em dashes, noindex", () => {
+      assert.match(html, /While you wait/);
+      assert.match(html, /id="vsl-frame"/);
+      assert.doesNotMatch(html, /<button/);
+      assert.doesNotMatch(html, /—/);
+      assert.match(html, NOINDEX);
+    });
+  });
+  it("/webinar/calendar.ics: a valid single event at the configured start", async () => {
+    const r = await fetch(`http://localhost:${PORT}/webinar/calendar.ics`);
+    assert.equal(r.status, 200);
+    assert.match(r.headers.get("content-type"), /^text\/calendar/);
+    assert.match(r.headers.get("content-disposition"), /attachment; filename=".+\.ics"/);
+    assert.match(r.headers.get("x-robots-tag"), /noindex/);
+    const ics = await r.text();
+    const unfolded = ics.replace(/\r\n /g, "");
+    assert.match(unfolded, /^BEGIN:VCALENDAR\r\n[\s\S]*END:VCALENDAR\r\n$/);
+    assert.equal((unfolded.match(/BEGIN:VEVENT/g) ?? []).length, 1);
+    const stamp = new Date(WEBINAR.startsAt).toISOString().replace(/[-:]/g, "").replace(".000", "");
+    assert.ok(unfolded.includes(`DTSTART:${stamp}\r\n`), `DTSTART:${stamp}`);
+    assert.match(unfolded, /\r\nUID:webinar-[0-9TZ]+@[^\r]+\r\n/);
+    for (const line of ics.split("\r\n")) assert.ok(Buffer.byteLength(line) <= 75, `line too long: ${line}`);
+  });
   it("/bio/thank-you: same copy as /thank-you, no video, noindex", async () => {
     const a = await get("/thank-you");
     const b = await get("/bio/thank-you");
@@ -240,6 +390,12 @@ describe("Lead relay (Meta unconfigured: decided, not sent)", () => {
     assert.equal(r.json.form, "bio");
     assert.equal(r.json.event_id, "bio-event-id-0001");
     assert.equal(r.json.event_source_url, `${ORIGIN}/bio`);
+  });
+  it("webinar: event_source_url is the forced /webinar landing_path, hidden event_id carried", async () => {
+    const r = await post(webinarSubmission({ hidden: { event_id: "webinar-event-id-0001" } }));
+    assert.equal(r.json.form, "webinar");
+    assert.equal(r.json.event_id, "webinar-event-id-0001");
+    assert.equal(r.json.event_source_url, `${ORIGIN}/webinar`);
   });
   it("falls back to tf_<token> when the hidden event_id is missing", async () => {
     const r = await post(submission({ hidden: { event_id: "" }, mutate: (d) => { d.form_response.token = "tok_fallback"; } }));

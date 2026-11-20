@@ -9,15 +9,16 @@
 // server only when event_name AND event_id match, so the popup is built once
 // and reopened and never rebuilt with a new id.
 //
-// TWO FORMS, one module: APPLICATION_FORMS in config/tracking.ts names the
-// Typeform id, the forced cta_source and (for /bio) the forced landing_path.
-// A page opens exactly one form.
+// THREE FORMS, one module: APPLICATION_FORMS in config/tracking.ts names the
+// Typeform id, the forced cta_source and (for /bio and /webinar) the forced
+// landing_path. A page opens exactly one form. The webinar form also fires
+// its custom submitEvent (WebinarRegistration) next to the Lead, same id.
 //
 // After the Lead is dispatched, onSubmit closes the popup and sends the top
 // window to the form's thankYouPath (/thank-you for the VSL form,
-// /bio/thank-you for the bio form). That redirect is UX ONLY: /thank-you
-// fires nothing, /bio/thank-you fires PageView only, and no tracking depends
-// on reaching either. Do NOT use Typeform's
+// /bio/thank-you for the bio form, /webinar/thank-you for the webinar form).
+// That redirect is UX ONLY: /thank-you fires nothing, the other two fire
+// PageView only, and no tracking depends on reaching any of them. Do NOT use Typeform's
 // "redirect on completion" setting; the redirect lives here so the Lead is
 // guaranteed to go first.
 
@@ -135,6 +136,14 @@ export function openApplication(form: ApplicationForm): void {
           { cta_source: ctaSource, response_id: responseId ?? "" },
           { eventId: applicationEventId }
         );
+        // The form's own custom event (webinar: WebinarRegistration), SAME id.
+        if (spec.submitEvent) {
+          once(
+            spec.submitEvent,
+            { cta_source: ctaSource, response_id: responseId ?? "" },
+            { eventId: applicationEventId }
+          );
+        }
         googleAdsLeadConversion(applicationEventId); // no-op while Google Ads is OFF
         if (DEBUG) {
            

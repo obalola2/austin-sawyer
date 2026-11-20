@@ -259,6 +259,177 @@ body {
   }
 }
 
+/* ── /webinar ───────────────────────────────────────────────────────────── */
+/* JetBrains Mono is loaded by app/webinar/layout.tsx only; eyebrows, labels
+   and the countdown use it. */
+.font-jb {
+  font-family: var(--font-jetbrains), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+/* Red "live" dot (nav pill + hero eyebrow). Reduced motion stops the pulse below. */
+.rec-dot {
+  display: inline-block;
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #e5675b;
+  animation: rec-pulse 1.6s ease-in-out infinite;
+}
+@keyframes rec-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.3;
+  }
+}
+.mono-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  padding: 7px 13px;
+  font-size: 11.5px;
+  line-height: 1.4;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.mono-label {
+  font-size: 11.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+/* The nav holds three items; tighten the outline button on narrow phones. */
+@media (max-width: 420px) {
+  .webinar-nav .btn-pill--outline {
+    min-height: 40px;
+    padding: 0 0.875rem;
+    font-size: 0.875rem;
+  }
+  .webinar-nav .mono-pill {
+    padding: 6px 10px;
+    font-size: 10.5px;
+    letter-spacing: 0.08em;
+  }
+}
+/* The hero pill never outgrows a 320px screen. */
+@media (max-width: 380px) {
+  .webinar .btn-pill:not(.btn-pill--outline) {
+    min-width: 0;
+    width: 100%;
+    padding-inline: 24px;
+  }
+}
+
+.count-cell {
+  min-width: 68px;
+  border: 1px solid var(--line-2);
+  border-radius: 12px;
+  background: var(--surface-2);
+  padding: 12px 8px 10px;
+  text-align: center;
+}
+@media (min-width: 640px) {
+  .count-cell {
+    min-width: 76px;
+  }
+}
+.count-cell b {
+  display: block;
+  font-family: var(--font-jetbrains), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+.count-cell small {
+  display: block;
+  margin-top: 6px;
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+/* A changed cell remounts and fades in. Reduced motion: no animation (below). */
+.count-tick {
+  animation: count-tick 0.25s ease-out;
+}
+@keyframes count-tick {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.stat-strip {
+  display: grid;
+  gap: 1px;
+  border-block: 1px solid var(--line);
+  background: var(--line);
+}
+.stat-strip > div {
+  background: var(--bg);
+  padding: 30px 20px;
+  text-align: center;
+}
+@media (min-width: 640px) {
+  .stat-strip {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .stat-strip > div {
+    padding: 34px 20px;
+  }
+}
+
+.w-card {
+  border: 1px solid var(--line-2);
+  border-radius: 14px;
+  background: var(--surface-2);
+  padding: 24px;
+}
+.offer-card {
+  border: 1px solid var(--line-2);
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(91, 157, 255, 0.08), transparent);
+}
+
+/* "Registration opens soon" (ApplyButton unsetNotice), portalled to <body>. */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: max(24px, env(safe-area-inset-bottom));
+  z-index: 60;
+  transform: translateX(-50%);
+  max-width: calc(100vw - 32px);
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  background: var(--surface);
+  padding: 10px 18px;
+  color: var(--text);
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
+  box-shadow: 0 18px 50px -18px #000;
+  animation: toast-in 0.2s ease-out;
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 6px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
 /* ── Quiet links ────────────────────────────────────────────────────────── */
 .link-quiet {
   color: var(--muted);

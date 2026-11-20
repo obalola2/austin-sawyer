@@ -1,6 +1,11 @@
 "use client";
 
-// Vidalytics VSL player, the only source of vsl_play and vsl_watch_*.
+// Vidalytics player, the only source of vsl_play and vsl_watch_*.
+//
+// `video` picks the embed: "vsl" (/, the default) or "webinar" (the /webinar
+// hero, its own NEXT_PUBLIC_VIDALYTICS_WEBINAR_* ids). Both report the same
+// vsl_play / vsl_watch_* events. `tracked={false}` mounts the embed with NO
+// listeners, for /webinar/thank-you, which is PageView only.
 //
 // Progress is measured from CAPTURE-PHASE W3C media events on the container
 // (play / timeupdate / ended): media events don't bubble but they do capture,
@@ -13,15 +18,28 @@ import { videoTracking } from "@/lib/video";
 import { containerIdFor, mountEmbed } from "@/lib/vidalytics";
 import { VSL_FRAME_ID } from "./Analytics";
 
-const EMBED_ID = VENDORS.vidalyticsEmbedId;
-const ACCOUNT_ID = VENDORS.vidalyticsAccountId;
+const EMBEDS = {
+  vsl: { embedId: VENDORS.vidalyticsEmbedId, accountId: VENDORS.vidalyticsAccountId },
+  webinar: {
+    embedId: VENDORS.vidalyticsWebinarEmbedId,
+    accountId: VENDORS.vidalyticsWebinarAccountId,
+  },
+} as const;
 
-export default function VideoPlayer() {
+export default function VideoPlayer({
+  video = "vsl",
+  tracked = true,
+}: {
+  video?: keyof typeof EMBEDS;
+  tracked?: boolean;
+}) {
   const ref = useRef<HTMLDivElement>(null);
+  const { embedId: EMBED_ID, accountId: ACCOUNT_ID } = EMBEDS[video];
 
   useEffect(() => {
     const el = ref.current;
     if (!el || !EMBED_ID || !ACCOUNT_ID) return;
+    if (!tracked) return mountEmbed(ACCOUNT_ID, EMBED_ID);
 
     const onPlay = () => videoTracking.play();
     const onTime = (e: Event) => {
@@ -55,7 +73,7 @@ export default function VideoPlayer() {
       el.removeEventListener("ended", onEnded, true);
       teardown();
     };
-  }, []);
+  }, [EMBED_ID, ACCOUNT_ID, tracked]);
 
   if (!EMBED_ID || !ACCOUNT_ID) {
     // Defined unset behaviour: a quiet 16:9 frame with the play mark, so

@@ -1,6 +1,6 @@
 "use client";
 
-// /terms, /privacy and /bio/thank-you: PageView and nothing else.
+// /terms, /privacy, /bio/thank-you and /webinar/thank-you: PageView and nothing else.
 import { useEffect } from "react";
 import "@/lib/attribution";
 import { EVENTS } from "@/config/tracking";

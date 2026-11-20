@@ -2,6 +2,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+  APPLICATION_FORMS,
   CLOSE_FIELDS,
   CLOSE_FUNNEL_VALUE,
   CLOSE_LEAD_STATUS_EVENTS,
@@ -10,6 +11,25 @@ import {
   CLOSE_WEBHOOK_EVENTS,
   META_STANDARD_EVENTS,
 } from "../config/tracking.ts";
+
+describe("application forms", () => {
+  it("three forms: vsl, bio, webinar", () => {
+    assert.deepEqual(Object.keys(APPLICATION_FORMS), ["vsl", "bio", "webinar"]);
+  });
+  it("webinar: cta_source webinar, landing_path /webinar, its own thank-you, WebinarRegistration on submit", () => {
+    const f = APPLICATION_FORMS.webinar;
+    assert.equal(f.envKey, "NEXT_PUBLIC_TYPEFORM_ID_WEBINAR");
+    assert.equal(f.ctaSource, "webinar");
+    assert.equal(f.landingPath, "/webinar");
+    assert.equal(f.thankYouPath, "/webinar/thank-you");
+    assert.equal(f.submitEvent, "WebinarRegistration");
+    assert.equal(META_STANDARD_EVENTS.has(f.submitEvent), false, "custom, sent with trackCustom");
+  });
+  it("only the webinar form fires an extra submit event", () => {
+    assert.equal(APPLICATION_FORMS.vsl.submitEvent, null);
+    assert.equal(APPLICATION_FORMS.bio.submitEvent, null);
+  });
+});
 
 describe("Close relay config", () => {
   it("subscribes to the two status-change activities and nothing else", () => {

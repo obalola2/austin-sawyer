@@ -27,8 +27,13 @@ export const VENDORS = {
   typeformId: process.env.NEXT_PUBLIC_TYPEFORM_ID ?? "",
   /** The /bio form. A SEPARATE Typeform with the same 16 hidden fields. */
   typeformIdBio: process.env.NEXT_PUBLIC_TYPEFORM_ID_BIO ?? "",
+  /** The /webinar registration form. A THIRD Typeform, same 16 hidden fields. */
+  typeformIdWebinar: process.env.NEXT_PUBLIC_TYPEFORM_ID_WEBINAR ?? "",
   vidalyticsEmbedId: process.env.NEXT_PUBLIC_VIDALYTICS_ID ?? "",
   vidalyticsAccountId: process.env.NEXT_PUBLIC_VIDALYTICS_ACCOUNT_ID ?? "",
+  /** The /webinar hero video. Its own embed snippet; set BOTH or NEITHER. */
+  vidalyticsWebinarEmbedId: process.env.NEXT_PUBLIC_VIDALYTICS_WEBINAR_ID ?? "",
+  vidalyticsWebinarAccountId: process.env.NEXT_PUBLIC_VIDALYTICS_WEBINAR_ACCOUNT_ID ?? "",
   /** Scaffolded, OFF. Flip `enabled` AND set the id to go live. */
   tiktok: {
     enabled: false,
@@ -58,6 +63,12 @@ export const EVENTS = {
   ctaClick: "cta_click",
   applicationStart: "application_start",
   lead: "Lead",
+  /**
+   * Custom, browser only. Fired from the webinar popup's onSubmit right after
+   * the Lead, with the SAME event_id, so webinar sign-ups can be told apart
+   * from applications in Events Manager and GA4.
+   */
+  webinarRegistration: "WebinarRegistration",
 } as const;
 
 export const META_STANDARD_EVENTS: ReadonlySet<string> = new Set([
@@ -101,13 +112,13 @@ export const HIDDEN_FIELDS = [
 export type HiddenField = (typeof HIDDEN_FIELDS)[number];
 
 /** Closed union: a typo here would open an unwatched bucket in reporting. */
-export type CtaSource = "hero" | "ig_bio";
+export type CtaSource = "hero" | "ig_bio" | "webinar";
 
 /**
  * Which control on the page was clicked. Rides on cta_click as `cta_button`
  * ONLY (event params); never a hidden field, never part of cta_source.
  */
-export type CtaButton = "hero" | "nav";
+export type CtaButton = "hero" | "nav" | "final";
 
 /* ── application forms ───────────────────────────────────────────────────── */
 
@@ -120,7 +131,8 @@ export type CtaButton = "hero" | "nav";
  * landing_path, so a /bio applicant is attributed to /bio even if the visitor
  * first landed on / weeks ago. `thankYouPath` is where the popup's onSubmit
  * sends the visitor AFTER the browser Lead has fired (UX only, see
- * lib/typeform.ts).
+ * lib/typeform.ts). `submitEvent` (when set) is one extra CUSTOM browser event
+ * fired with the Lead on submit, sharing its event_id.
  */
 export const APPLICATION_FORMS = {
   vsl: {
@@ -129,6 +141,7 @@ export const APPLICATION_FORMS = {
     ctaSource: "hero",
     landingPath: null,
     thankYouPath: "/thank-you",
+    submitEvent: null,
   },
   bio: {
     typeformId: VENDORS.typeformIdBio,
@@ -136,6 +149,15 @@ export const APPLICATION_FORMS = {
     ctaSource: "ig_bio",
     landingPath: "/bio",
     thankYouPath: "/bio/thank-you",
+    submitEvent: null,
+  },
+  webinar: {
+    typeformId: VENDORS.typeformIdWebinar,
+    envKey: "NEXT_PUBLIC_TYPEFORM_ID_WEBINAR",
+    ctaSource: "webinar",
+    landingPath: "/webinar",
+    thankYouPath: "/webinar/thank-you",
+    submitEvent: EVENTS.webinarRegistration,
   },
 } as const satisfies Record<
   string,
@@ -145,6 +167,7 @@ export const APPLICATION_FORMS = {
     ctaSource: CtaSource;
     landingPath: string | null;
     thankYouPath: string;
+    submitEvent: string | null;
   }
 >;
 
