@@ -17,7 +17,7 @@ import { WEBINAR_START_MS, webinarWhen } from "@/lib/webinar";
 // (only when its image is set) · host (photo + pull quote) · "Our results, out
 // in the open" (4 stat tiles + optional top-results list) · who it is for
 // (two columns + CTA) · disclaimer block · what to expect (4 modules) ·
-// members (testimonials + screenshot slots) · urgency close (countdown + CTA)
+// members (testimonials + screenshot slots) · Black Friday offer · urgency close (countdown + CTA)
 // · footer. A bottom sticky bar appears once the hero CTA has scrolled away.
 //
 // Every "Save my seat" opens the webinar Typeform (NEXT_PUBLIC_TYPEFORM_ID_WEBINAR)
@@ -93,7 +93,7 @@ const H2 =
 const HERO_CTA_ID = "hero-cta";
 
 export default function WebinarPage() {
-  const { proofBar, results, host, track, fit, learn, proof, final } = WEBINAR;
+  const { proofBar, results, host, track, fit, learn, proof, offer, final } = WEBINAR;
   const whenLine = `${webinarWhen.dateLong} · ${webinarWhen.time}`;
   const whenTight = `${webinarWhen.dateTight} · ${webinarWhen.time}`;
   const countdownLabel = `Time until the live training starts, ${whenLine}`;
@@ -216,9 +216,6 @@ export default function WebinarPage() {
                 </div>
               ))}
             </div>
-            <p data-risk-line="" className="pt-4 text-center text-[13px] text-faint">
-              {WEBINAR.riskLine}
-            </p>
             {showTop ? (
               <div data-top-results="" className="mt-8">
                 <h3 className="mono-label font-jb">{track.top.heading}</h3>
@@ -294,7 +291,7 @@ export default function WebinarPage() {
           </section>
 
           {/* 10. Members: testimonials, then screenshot slots */}
-          <section data-section="proof" className="text-center">
+          <section data-section="proof" className="pb-14 text-center sm:pb-[70px]">
             <p className="mono-label font-jb">{proof.label}</p>
             <h2 className={`${H2} mx-auto mt-3.5`}>{proof.heading}</h2>
             <div className="mt-8 grid gap-4 text-left lg:grid-cols-3">
@@ -329,7 +326,28 @@ export default function WebinarPage() {
             <p className="mx-auto mt-5 max-w-[60ch] text-[13px] leading-relaxed text-faint">{proof.disclaimer}</p>
           </section>
 
-          {/* 11. Urgency close */}
+          {/* 11. Black Friday offer */}
+          <section data-section="offer" className="pb-4">
+            <div className="offer-card grid items-center gap-7 p-6 sm:p-10 md:grid-cols-[1fr_auto]">
+              <div>
+                <p className="font-jb text-xs uppercase tracking-[0.14em] text-gold">{offer.tag}</p>
+                <h2 className="font-display mt-2.5 text-[1.375rem] font-bold leading-tight tracking-[-0.02em] text-text sm:text-[1.875rem]">
+                  {offer.heading}
+                </h2>
+                <p className="mt-2.5 max-w-[50ch] text-muted">{offer.terms}</p>
+              </div>
+              <p className="text-center md:px-4">
+                <span className="font-display block text-[2.75rem] font-bold leading-none whitespace-nowrap text-gold sm:text-[3.25rem]">
+                  {offer.amount} OFF
+                </span>
+                <span className="font-jb mt-2.5 block text-xs uppercase tracking-[0.08em] text-faint">
+                  Closes {offer.deadline}
+                </span>
+              </p>
+            </div>
+          </section>
+
+          {/* 12. Urgency close */}
           <section data-section="final" className="flex flex-col items-center py-16 text-center sm:py-20">
             <h2 className={H2}>
               {webinarWhen.weekday}, {webinarWhen.monthDay} at {webinarWhen.time}, {final.headingTail}
@@ -344,7 +362,7 @@ export default function WebinarPage() {
         </div>
       </main>
 
-      {/* 12. Footer, with room under it for the sticky bar */}
+      {/* 13. Footer, with room under it for the sticky bar */}
       <Footer riskLine={WEBINAR.riskLine} />
       <div aria-hidden="true" className="sticky-cta-spacer" />
 

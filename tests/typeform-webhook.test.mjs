@@ -300,16 +300,18 @@ describe("routes (production build)", () => {
       assert.equal(count(sec, /<li/g), 8);
       assert.ok(sec.indexOf("<button") > sec.indexOf("Skip this one if"), "CTA under the columns");
     });
-    it("Most traders lose money: directly under the stat tiles and in the footer disclaimer", () => {
-      const sec = html.match(/<section data-section="stats"[\s\S]*?<\/section>/)[0];
-      assert.ok(sec.indexOf("data-risk-line") > sec.lastIndexOf('data-stat=""'));
-      assert.match(sec, /<p data-risk-line=""[^>]*>Most traders lose money\.<\/p>/);
+    it("Most traders lose money: in the proof bar and the footer disclaimer, not under the stat tiles", () => {
+      assert.doesNotMatch(html, /data-risk-line/);
+      const stats = html.match(/<section data-section="stats"[\s\S]*?<\/section>/)[0];
+      assert.doesNotMatch(stats, /Most traders lose money/);
+      const bar = html.match(/<section data-section="proofbar"[\s\S]*?<\/section>/)[0];
+      assert.match(bar, /Most traders lose money\./);
       const footer = html.match(/<footer[\s\S]*?<\/footer>/)[0];
       assert.match(footer, /Trading involves substantial risk of loss\.\s+Most traders lose money\.\s+Past performance/);
     });
-    it("sections in order: hero, proof bar, host, results stats, fit, disclaimer, what to expect, members, final, footer", () => {
+    it("sections in order: hero, proof bar, host, results stats, fit, disclaimer, what to expect, members, offer, final, footer", () => {
       const order = [...html.matchAll(/data-section="([a-z]+)"/g)].map((m) => m[1]);
-      assert.deepEqual(order, ["hero", "proofbar", "host", "stats", "fit", "disclaimer", "learn", "proof", "final"]);
+      assert.deepEqual(order, ["hero", "proofbar", "host", "stats", "fit", "disclaimer", "learn", "proof", "offer", "final"]);
       assert.ok(html.indexOf("<footer") > html.indexOf('data-section="final"'));
       assert.ok(html.indexOf("data-announce") < html.indexOf("<header"));
     });
@@ -368,12 +370,27 @@ describe("routes (production build)", () => {
       const line = "Testimonials are from members. Results vary. Nothing here is a promise of profit.";
       assert.ok(sec.indexOf(line) > sec.lastIndexOf('data-screenshot=""'), "disclaimer under the grid");
     });
-    it("no dollar-return claims: no dollar figure anywhere in the copy or the data file", async () => {
-      const visible = html.replace(/<script[\s\S]*?<\/script>/g, "").replace(/<[^>]+>/g, " ");
-      assert.doesNotMatch(visible, /\$\s?\d/, "dollar figure on the page");
-      assert.doesNotMatch(visible, /\d\s?(k|m|million|figures?)\b[^.]*\b(profit|gain|return|made|earned)/i);
-      const strings = JSON.stringify(WEBINAR);
-      assert.doesNotMatch(strings, /\$\s?\d/, "dollar figure in data/webinar.ts");
+    it("offer, between members and the urgency close: the big gold $1,000 OFF, deadline and terms", () => {
+      const sec = html.match(/<section data-section="offer"[\s\S]*?<\/section>/)[0];
+      assert.match(sec, /<span class="[^"]*text-gold[^"]*">\$1,000 OFF<\/span>/);
+      has(sec, "Black Friday · attendees only");
+      has(sec, "$1,000 off the QuantFarming program, live on the call.");
+      has(sec, WEBINAR.offer.terms);
+      assert.match(WEBINAR.offer.terms, /\[DEADLINE\]/);
+      has(sec, "Closes [DEADLINE]");
+    });
+    it("no dollar-return claims: the offer's discount is the only $ on the page or in the data file", () => {
+      const text = (h) => h.replace(/<script[\s\S]*?<\/script>/g, "").replace(/<[^>]+>/g, " ");
+      const offerHtml = html.match(/<section data-section="offer"[\s\S]*?<\/section>/)[0];
+      assert.doesNotMatch(text(html.replace(offerHtml, "")), /\$/, "dollar sign outside the offer block");
+      // Inside the offer: every $ is the discount amount, never a return.
+      const offerText = text(offerHtml);
+      assert.deepEqual([...new Set(offerText.match(/\$[\d,.]+[kKmM]?/g))], [WEBINAR.offer.amount]);
+      assert.equal(offerText.match(/\$/g).length, 2, "the heading and the big OFF figure");
+      assert.doesNotMatch(offerText, /gain|profit|return|made|earn|grew|growth|→|->/i);
+      const { offer, ...rest } = WEBINAR;
+      assert.doesNotMatch(JSON.stringify(rest), /\$/, "dollar sign in data/webinar.ts outside offer");
+      assert.ok(offer.heading.includes(`${offer.amount} off`));
     });
     it("urgency close and the existing footer", () => {
       const sec = html.match(/<section data-section="final"[\s\S]*?<\/section>/)[0];

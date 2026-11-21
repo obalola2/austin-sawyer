@@ -11,6 +11,9 @@
  * Plain data only: no imports, no env reads (tests import this file directly).
  */
 
+/** [DEADLINE] when the Black Friday offer closes, e.g. "Friday, Nov 27 at midnight ET". */
+const OFFER_DEADLINE = "[DEADLINE]";
+
 /**
  * One disclaimer text, printed in two places: as its own block after the
  * "Read both sides" section, and under the results image when that section
@@ -63,7 +66,7 @@ export const WEBINAR = {
   ctaLabel: "Save my seat",
   /** Small line under every registration button on the page (not the nav pill). */
   ctaMicrocopy: "Free to attend · Live only",
-  /** Printed directly under the stat tiles and inside the footer disclaimer. */
+  /** Printed inside the footer disclaimer (the proof bar carries its own line). */
   riskLine: "Most traders lose money.",
 
   /* ── proof bar, directly under the hero ────────────────────────────────── */
@@ -225,6 +228,22 @@ export const WEBINAR = {
       { src: "", alt: "" },
     ],
     disclaimer: "Testimonials are from members. Results vary. Nothing here is a promise of profit.",
+  },
+
+  /* ── Black Friday offer, after the members section ─────────────────────── */
+
+  /**
+   * The ONLY place a dollar figure may appear on the page, and only as the
+   * price/discount. No returns, gains or profits here or anywhere else.
+   */
+  offer: {
+    tag: "Black Friday · attendees only",
+    /** Printed big and gold as "<amount> OFF". */
+    amount: "$1,000",
+    heading: "$1,000 off the QuantFarming program, live on the call.",
+    deadline: OFFER_DEADLINE,
+    /** [CONFIRM] the terms line. */
+    terms: `The offer is only opened during the session and closes ${OFFER_DEADLINE}. Register, show up, and it’s yours.`,
   },
 
   /* ── final CTA (urgency close) ─────────────────────────────────────────── */

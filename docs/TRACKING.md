@@ -264,8 +264,8 @@ system name), sub, the proof bar line, the results section (heading, image,
 explanation), host pull quote, bio and photo path, the 4 stat tiles and the
 optional 3-row top-results list, the two "Read both sides" lists, the
 disclaimer block, the 4 "what to expect" modules, 3 testimonials, 3 member
-screenshot paths, the urgency close, the risk line and the CTA label +
-microcopy. Unknowns are marked in `[BRACKETS]` (`[TIME]`, `[SYSTEM NAME]`,
+screenshot paths, the Black Friday offer (amount, deadline, terms), the urgency close, the risk line and the CTA label +
+microcopy. Unknowns are marked in `[BRACKETS]` (`[TIME]`, `[DEADLINE]`, `[SYSTEM NAME]`,
 `[PROOF LINE]`, `[RESULTS HEADING]`, `[RESULTS EXPLANATION]`, `[PULL QUOTE]`,
 `[HOST BIO]`, `[9-fig]`, `[XXX]`, `[X]`, `[TESTIMONIAL]`, `[SCREENSHOT]`,
 `[HEADSHOT]`): search the file for `[` before launch. The weekday, every
@@ -277,10 +277,12 @@ until `timeConfirmed` is set to `true`; the countdown and calendar links use
 **Page order.** Announcement line · sticky nav · hero (video, date +
 countdown, h1, sub, CTA) · proof bar · results · host · "Our results, out in
 the open" · "Read both sides" + CTA · disclaimer block · "What to expect
-inside the livestream" · members · urgency close · footer. Two blocks are
+inside the livestream" · members · Black Friday offer · urgency close · footer. Two blocks are
 conditional and ship OFF: the results section renders only once
 `results.image.src` is set, and the top-results list only once all three rows
-have a `label` and a `result`. No dollar figures anywhere in the copy (tested).
+have a `label` and a `result`. The offer's discount is the only dollar figure allowed: the tests fail on a
+`$` anywhere else on the page or in the data file, and on return, gain or
+profit wording inside the offer block.
 
 **Registration.** Every "Save my seat" (nav, hero, mid = under the "Read both
 sides" columns, final, sticky = the bottom bar) is an `ApplyButton` on the `webinar` form: `cta_click`
@@ -339,7 +341,7 @@ npm test
 # file also GETs /, /bio, /thank-you, /bio/thank-you, /webinar, /webinar/thank-you and
 # /webinar/calendar.ics from the production server and checks copy, noindex and where the
 # video frame appears; for /webinar: every section present and in order against
-# data/webinar.ts, five Save my seat buttons (incl. the sticky bar) with their microcopy, both countdowns, the risk line, no dollar figures, no "Meet the team", no em
+# data/webinar.ts, five Save my seat buttons (incl. the sticky bar) with their microcopy, both countdowns, the risk line, no dollar figure outside the offer block, no "Meet the team", no em
 # dashes; for the thank-you page: the calendar links match startsAt. The Close tests cover signature incl.
 # odd-length key, every preflight skip, the status map, event_id collapsing, match keys
 # and fbc rebuild, opportunity value and skips, the Funnel gate, UTC event_time and the
