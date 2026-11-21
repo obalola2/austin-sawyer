@@ -5,13 +5,19 @@
  * here. Unknowns are marked in [BRACKETS]; search this file for "[" before
  * launch and replace every one. Sentence case, no em dashes.
  *
- * The weekday, the dates on the page, the countdown and both "Add to
- * calendar" links are all derived from `startsAt`, so they cannot disagree.
+ * The weekday, the dates on the page, the countdown, the sticky bar and both
+ * "Add to calendar" links are all derived from `startsAt`, so they cannot
+ * disagree.
  * Plain data only: no imports, no env reads (tests import this file directly).
  */
 
-/** [DEADLINE] when the Black Friday offer closes, e.g. "Friday, Nov 27 at midnight ET". */
-const OFFER_DEADLINE = "[DEADLINE]";
+/**
+ * One disclaimer text, printed in two places: as its own block after the
+ * "Read both sides" section, and under the results image when that section
+ * is on.
+ */
+const DISCLAIMER =
+  "Results shown are from individual accounts and are not typical. Trading involves substantial risk of loss, and most traders lose money. Past performance does not guarantee future results. This session is educational content only and is not financial advice.";
 
 export const WEBINAR = {
   /* ── when and where ────────────────────────────────────────────────────── */
@@ -38,7 +44,11 @@ export const WEBINAR = {
 
   /* ── hero ──────────────────────────────────────────────────────────────── */
 
-  eyebrow: "Free live training",
+  /**
+   * The thin line above the hero. The page appends ", <Tue Nov 24>" from
+   * startsAt, so it reads "Black Friday · Free live training, Tue Nov 24".
+   */
+  eyebrow: "Black Friday · Free live training",
   /** [SYSTEM NAME] the name of the method, for Sawyer to fill. Printed in the h1. */
   systemName: "[SYSTEM NAME]",
   /**
@@ -53,41 +63,88 @@ export const WEBINAR = {
   ctaLabel: "Save my seat",
   /** Small line under every registration button on the page (not the nav pill). */
   ctaMicrocopy: "Free to attend · Live only",
-  /** Printed directly under the stat strip and inside the footer disclaimer. */
+  /** Printed directly under the stat tiles and inside the footer disclaimer. */
   riskLine: "Most traders lose money.",
 
-  /* ── gold stat strip (exactly 3) ───────────────────────────────────────── */
+  /* ── proof bar, directly under the hero ────────────────────────────────── */
 
-  stats: [
-    { value: "[9-fig]", label: "Capital under the systems" }, // [CONFIRM] number
-    { value: "[XXX]", label: "Traders in the community" }, // [CONFIRM] number
-    { value: "24/7", label: "Automated execution" },
-  ],
+  proofBar: {
+    label: "Proof",
+    /**
+     * [PROOF LINE] one credibility line that can be backed up, e.g. what the
+     * statement in the results section shows. Do not invent a figure.
+     */
+    line: "[PROOF LINE]",
+    disclaimer: "Results are not typical. Most traders lose money.",
+  },
 
-  /* ── what you'll learn (exactly 4) ─────────────────────────────────────── */
+  /* ── results section (the statement slot) ──────────────────────────────── */
 
-  learn: {
-    label: "What you’ll learn",
-    heading: "The exact playbook, broken down in one session.",
-    // Placeholder copy from the preview. Confirm or rewrite each card.
-    cards: [
-      {
-        title: "How the algorithm decides",
-        body: "The rules behind every entry and exit, and why removing emotion is the whole edge.",
-      },
-      {
-        title: "Automated vs funded accounts",
-        body: "Which path fits you, and what each one actually requires.",
-      },
-      {
-        title: "A live walkthrough",
-        body: "Sawyer runs the system on screen. No slides, no theory.",
-      },
-      {
-        title: "The Black Friday offer",
-        body: "Revealed on the call, only for people in the room.",
-      },
+  /**
+   * HIDDEN until `image.src` is set: with no real image the whole section is
+   * left off the page. To turn it on, add ONE real results image under
+   * /public (e.g. public/proof/statement.png → "/proof/statement.png"), then
+   * replace the heading and the explanation below.
+   */
+  results: {
+    label: "The record",
+    /** [RESULTS HEADING] what the image is, in one line. */
+    heading: "[RESULTS HEADING]",
+    /** [RESULTS SCREENSHOT] the image and a description of what it shows. */
+    image: { src: "", alt: "" },
+    /** [RESULTS EXPLANATION] exactly two sentences. */
+    explanation:
+      "[RESULTS EXPLANATION] Sentence one: what this image is and the period it covers. Sentence two: how those results were produced.",
+    disclaimer: DISCLAIMER,
+  },
+
+  /* ── your host ─────────────────────────────────────────────────────────── */
+
+  host: {
+    label: "Hosted by Sawyer",
+    name: "Sawyer Oliphant",
+    role: "Founder, QuantFarming · Scottsdale, AZ",
+    /** [PULL QUOTE] printed large. Sawyer's own words, two or three sentences. */
+    quote: "[PULL QUOTE] Sawyer’s own words on why he trades by rules and what he will show on the night.",
+    /** [HOST BIO] two lines, no more. */
+    bio: "[HOST BIO] Line one: how he started and the shift to algorithmic trading. Line two: what QuantFarming is today.",
+    /**
+     * [HEADSHOT] path under /public, e.g. "/sawyer.jpg" for public/sawyer.jpg
+     * (square crop). Empty → a labelled placeholder tile is shown instead.
+     */
+    photo: "",
+    photoAlt: "Sawyer Oliphant",
+  },
+
+  /* ── "Our results, out in the open" ────────────────────────────────────── */
+
+  track: {
+    heading: "Our results, out in the open.",
+    /** [CONFIRM] one sentence under the heading. */
+    intro: "The numbers behind the system, as they stand today.",
+    /** Exactly 4 tiles. [CONFIRM] every bracketed value before launch. */
+    stats: [
+      { value: "[9-fig]", label: "Capital under the systems" },
+      { value: "[XXX]", label: "Traders in the community" },
+      { value: "[X]", label: "Years the system has run" },
+      { value: "24/7", label: "Automated execution" },
     ],
+    /**
+     * Optional "top results" list, exactly 3 rows. HIDDEN while the rows are
+     * empty; it renders once all three have a `label` and a `result`.
+     *   label:  what it was, e.g. the account or the setup
+     *   who:    whose result it is
+     *   date:   when, e.g. "Oct 2026"
+     *   result: the outcome as logged. Real entries only, no dollar returns.
+     */
+    top: {
+      heading: "Top results in the log",
+      rows: [
+        { label: "", who: "", date: "", result: "" },
+        { label: "", who: "", date: "", result: "" },
+        { label: "", who: "", date: "", result: "" },
+      ],
+    },
   },
 
   /* ── who it is for (two columns, 4 bullets each), then a CTA ───────────── */
@@ -114,27 +171,41 @@ export const WEBINAR = {
     },
   },
 
-  /* ── your host ─────────────────────────────────────────────────────────── */
+  /* ── disclaimer block, after the "Read both sides" CTA ─────────────────── */
 
-  host: {
-    label: "Your host",
-    name: "Sawyer Oliphant",
-    role: "Founder, QuantFarming · Scottsdale, AZ",
-    /** [HOST BIO] two or three sentences in Sawyer's words. */
-    bio: "[HOST BIO] Short bio in Sawyer’s words: how he started, the shift to algorithmic trading, what QuantFarming is today, the in-person community in Arizona. Two or three sentences max.",
-    /**
-     * [HEADSHOT] path under /public, e.g. "/sawyer.jpg" for public/sawyer.jpg
-     * (square crop). Empty → a labelled placeholder tile is shown instead.
-     */
-    photo: "",
-    photoAlt: "Sawyer Oliphant",
+  disclaimer: DISCLAIMER,
+
+  /* ── what to expect inside the livestream (exactly 4 modules) ──────────── */
+
+  learn: {
+    label: "The session",
+    heading: "What to expect inside the livestream.",
+    // Placeholder copy from the preview. Confirm or rewrite each card.
+    cards: [
+      {
+        title: "How the algorithm decides",
+        body: "The rules behind every entry and exit, and why removing emotion is the whole edge.",
+      },
+      {
+        title: "Automated vs funded accounts",
+        body: "Which path fits you, and what each one actually requires.",
+      },
+      {
+        title: "A live walkthrough",
+        body: "Sawyer runs the system on screen. No slides, no theory.",
+      },
+      {
+        title: "The Black Friday offer",
+        body: "Revealed on the call, only for people in the room.",
+      },
+    ],
   },
 
   /* ── members proof (exactly 3) ─────────────────────────────────────────── */
 
   proof: {
     label: "Members",
-    heading: "What people say after they join.",
+    heading: "Members who’ve been in the room.",
     // [TESTIMONIAL] real quotes, with permission. `note` is the small line
     // under the name.
     testimonials: [
@@ -154,18 +225,6 @@ export const WEBINAR = {
       { src: "", alt: "" },
     ],
     disclaimer: "Testimonials are from members. Results vary. Nothing here is a promise of profit.",
-  },
-
-  /* ── Black Friday offer ────────────────────────────────────────────────── */
-
-  offer: {
-    tag: "Black Friday · attendees only",
-    /** Printed big and gold as "<amount> OFF". */
-    amount: "$1,000",
-    heading: "$1,000 off the QuantFarming program, live on the call.",
-    deadline: OFFER_DEADLINE,
-    /** [CONFIRM] the terms line. */
-    terms: `The offer is only opened during the session and closes ${OFFER_DEADLINE}. Register, show up, and it’s yours.`,
   },
 
   /* ── final CTA (urgency close) ─────────────────────────────────────────── */

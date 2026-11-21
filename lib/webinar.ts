@@ -27,6 +27,8 @@ export const webinarWhen = {
   dateLong: fmt({ weekday: "long", month: "long", day: "numeric" }),
   /** "Tue, Nov 24" */
   dateShort: fmt({ weekday: "short", month: "short", day: "numeric" }),
+  /** "Tue Nov 24" */
+  dateTight: `${fmt({ weekday: "short" })} ${fmt({ month: "short", day: "numeric" })}`,
   /** "Nov 24" */
   monthDay: fmt({ month: "short", day: "numeric" }),
   /** "[TIME] ET" until timeConfirmed, then e.g. "7:00 PM ET". */

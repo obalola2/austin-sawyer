@@ -27,12 +27,20 @@ const UNITS = [
   { label: "sec", seconds: 1, mod: 60 },
 ] as const;
 
-export default function Countdown({ targetMs, label }: { targetMs: number; label: string }) {
+export default function Countdown({
+  targetMs,
+  label,
+  className = "mt-6",
+}: {
+  targetMs: number;
+  label: string;
+  className?: string;
+}) {
   const now = useSyncExternalStore<number | null>(subscribe, nowSeconds, serverSnapshot);
   const left = now === null ? null : Math.max(0, Math.floor(targetMs / 1000) - now);
 
   return (
-    <div role="timer" aria-label={label} data-countdown="" className="mt-6 flex justify-center gap-2.5 sm:gap-3.5">
+    <div role="timer" aria-label={label} data-countdown="" className={`${className} flex justify-center gap-2.5 sm:gap-3.5`}>
       {UNITS.map((u) => {
         const value = left === null ? "--" : String(Math.floor(left / u.seconds) % u.mod).padStart(2, "0");
         return (
