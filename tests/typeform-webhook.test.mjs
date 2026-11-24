@@ -2,8 +2,9 @@
 // Meta is left unconfigured on purpose: an accepted submission then answers
 // 200 {ok:false, capi:false, reason:"missing config", form, event_id,
 // event_source_url}, which is enough to prove the signature check, the
-// three-form gate and the event_id / landing_path round trip. The same server
-// is also used to GET every page route, incl. /webinar and its calendar file.
+// four-form gate and the event_id / landing_path round trip. The same server
+// is also used to GET every page route, incl. /webinar and its calendar file,
+// /demo, /demo/thank-you, /disclosures and the factsheet.
 //
 //   npm test          (pretest runs `next build`)
 //
@@ -13,6 +14,7 @@ import { spawn } from "node:child_process";
 import { createHmac } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { DEMO } from "../data/demo.ts";
 import { WEBINAR } from "../data/webinar.ts";
 
 const PORT = 3136;
@@ -33,7 +35,8 @@ if (existsSync(envFile)) {
 const VSL_ID = process.env.NEXT_PUBLIC_TYPEFORM_ID || "tfVslTestForm";
 const BIO_ID = process.env.NEXT_PUBLIC_TYPEFORM_ID_BIO || "tfBioTestForm";
 const WEBINAR_ID = process.env.NEXT_PUBLIC_TYPEFORM_ID_WEBINAR || "tfWebinarTestForm";
-assert.equal(new Set([VSL_ID, BIO_ID, WEBINAR_ID]).size, 3, "the three form ids must differ");
+const DEMO_ID = process.env.NEXT_PUBLIC_TYPEFORM_ID_DEMO || "tfDemoTestForm";
+assert.equal(new Set([VSL_ID, BIO_ID, WEBINAR_ID, DEMO_ID]).size, 4, "the four form ids must differ");
 // Same rule for the origin behind event_source_url (lib/site-url.ts).
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://apply.example.test";
 const ORIGIN = SITE_URL.replace(/\/$/, "");
@@ -57,7 +60,7 @@ async function waitFor(url, ms = 30000) {
 
 let app;
 before(async () => {
-  app = startApp(PORT, { TYPEFORM_WEBHOOK_SECRET: SECRET, NEXT_PUBLIC_TYPEFORM_ID: VSL_ID, NEXT_PUBLIC_TYPEFORM_ID_BIO: BIO_ID, NEXT_PUBLIC_TYPEFORM_ID_WEBINAR: WEBINAR_ID });
+  app = startApp(PORT, { TYPEFORM_WEBHOOK_SECRET: SECRET, NEXT_PUBLIC_TYPEFORM_ID: VSL_ID, NEXT_PUBLIC_TYPEFORM_ID_BIO: BIO_ID, NEXT_PUBLIC_TYPEFORM_ID_WEBINAR: WEBINAR_ID, NEXT_PUBLIC_TYPEFORM_ID_DEMO: DEMO_ID });
   await waitFor(`http://localhost:${PORT}/api/webhooks/typeform`);
 });
 after(() => app?.kill());
@@ -78,6 +81,8 @@ const bioSubmission = ({ hidden = {}, ...rest } = {}) =>
   submission({ formId: BIO_ID, hidden: { cta_source: "ig_bio", landing_path: "/bio", ...hidden }, ...rest });
 const webinarSubmission = ({ hidden = {}, ...rest } = {}) =>
   submission({ formId: WEBINAR_ID, hidden: { cta_source: "webinar", landing_path: "/webinar", ...hidden }, ...rest });
+const demoSubmission = ({ hidden = {}, ...rest } = {}) =>
+  submission({ formId: DEMO_ID, hidden: { cta_source: "demo", landing_path: "/demo", ...hidden }, ...rest });
 function sign(body, secret = SECRET) {
   return { "typeform-signature": "sha256=" + createHmac("sha256", secret).update(body).digest("base64") };
 }
@@ -129,6 +134,15 @@ describe("form gate", () => {
   });
   it("401 for the webinar form signed with another secret (same shared secret)", async () => {
     const body = webinarSubmission();
+    assert.equal((await post(body, { headers: sign(body, "wrong") })).status, 401);
+  });
+  it("accepts the demo form and says so", async () => {
+    const r = await post(demoSubmission());
+    assert.equal(r.status, 200);
+    assert.equal(r.json.form, "demo");
+  });
+  it("401 for the demo form signed with another secret (same shared secret)", async () => {
+    const body = demoSubmission();
     assert.equal((await post(body, { headers: sign(body, "wrong") })).status, 401);
   });
   it("skips any other form id with 200", async () => {
@@ -455,6 +469,202 @@ describe("routes (production build)", () => {
     assert.match(unfolded, /\r\nUID:webinar-[0-9TZ]+@[^\r]+\r\n/);
     for (const line of ics.split("\r\n")) assert.ok(Buffer.byteLength(line) <= 75, `line too long: ${line}`);
   });
+  describe("/demo", () => {
+    // React escapes text and splits adjacent text nodes with <!-- -->.
+    const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#x27;");
+    const has = (h, t, msg) => assert.ok(h.includes(esc(t)), msg ?? `missing: ${t}`);
+    const text = (h) => h.replace(/<script[\s\S]*?<\/script>/g, "").replace(/<style[\s\S]*?<\/style>/g, "").replace(/<[^>]+>/g, " ");
+    const section = (name) => html.match(new RegExp(`<section[^>]*data-section="${name}"[\\s\\S]*?</section>`))?.[0];
+    let html;
+    before(async () => {
+      const r = await get("/demo");
+      assert.equal(r.status, 200);
+      html = r.html.replaceAll("<!-- -->", "");
+    });
+    it("its own cream theme: the .demo wrapper, none of the dark site chrome", () => {
+      assert.match(html, /<div class="[^"]*\bdemo\b[^"]*">/);
+      assert.doesNotMatch(html, /site-nav|hero-glow|btn-pill|btn-primary|text-gold|text-accent/);
+      assert.match(html, /name="theme-color" content="#F6F3EC"/);
+    });
+    it("press strip, broker logo grid and guarantee ship OFF (data unset)", () => {
+      assert.equal(DEMO.press.logos.length, 0);
+      assert.equal(DEMO.ownership.logos.length, 0);
+      assert.equal(DEMO.guarantee, null);
+      assert.doesNotMatch(html, /data-section="press"|As Featured In/);
+      assert.doesNotMatch(html, /data-logo-grid/);
+      assert.doesNotMatch(html, /data-section="guarantee"|d-guarantee/);
+    });
+    it("social proof row, then the h1 with the italic second half", () => {
+      assert.equal(DEMO.social.count, "[XXX]+ Traders");
+      has(html, DEMO.social.count);
+      has(html, "In the community");
+      const h1 = `<h1 id="demo-hero" class="d-h1">What If You Could Run Nine Fully Automated Trading Strategies Across Four Markets... <em>Without Picking Trades, Watching Charts, or Predicting the Market?</em></h1>`;
+      assert.ok(html.includes(h1), "h1");
+      assert.equal((html.match(/<h1/g) ?? []).length, 1);
+      assert.ok(html.indexOf('data-section="social"') < html.indexOf("<h1"));
+    });
+    it("three stat tiles, no performance figure", () => {
+      const strip = html.match(/<dl data-section="stats"[\s\S]*?<\/dl>/)[0];
+      const cells = [...strip.matchAll(/<dd class="d-stat-value">([^<]*)<\/dd><dt class="d-stat-label">([^<]*)<\/dt>/g)].map((m) => [m[1], m[2]]);
+      assert.deepEqual(cells, [
+        ["9", "FULLY AUTOMATED STRATEGIES"],
+        ["4", "MARKETS TRADED"],
+        ["Your Name", "CAPITAL STAYS IN YOUR OWN ACCOUNT"],
+      ]);
+    });
+    it("Step 1 bar with the video frame under it", () => {
+      const sec = section("step-1");
+      assert.match(sec, /<span class="d-steppill">STEP 1<\/span><h2[^>]*>Watch the Video Below<\/h2>/);
+      assert.match(sec, /id="vsl-frame"/);
+      assert.equal((html.match(/id="vsl-frame"/g) ?? []).length, 1);
+    });
+    it("Step 2 (#apply): bar, what the call covers, the inline form column, the consent line", () => {
+      const sec = section("step-2");
+      assert.match(sec, /^<section id="apply"/);
+      assert.match(sec, /<span class="d-steppill">STEP 2<\/span><h2[^>]*>Complete a Short Application &amp; Book Your Call<\/h2>/);
+      has(sec, "QuantFarming · Application");
+      assert.equal(DEMO.step2.bullets.length, 4);
+      for (const b of DEMO.step2.bullets) assert.ok(sec.includes(`<li>${esc(b)}</li>`), `bullet: ${b}`);
+      has(sec, "Ask us anything, no question is off limits");
+      // Inline, never a popup button. The id is inlined at build, so the
+      // column is either the live mount point or the unset notice.
+      assert.match(sec, /data-demo-form="(inline|unset)"/);
+      assert.doesNotMatch(sec, /<button/);
+      assert.match(sec, /<p data-consent=""[^>]*>By entering your information, you consent to your data being saved under our <a href="\/terms">Terms<\/a> and <a href="\/privacy">Privacy Policy<\/a>\.<\/p>/);
+      assert.ok(sec.indexOf("data-demo-form") < sec.indexOf("data-consent"), "consent under the form");
+    });
+    it("01 · ACCOUNT OWNERSHIP & CONTROL: heading, body, note card, no SIPC claim", () => {
+      const sec = section("ownership");
+      has(sec, "01 · ACCOUNT OWNERSHIP & CONTROL");
+      assert.ok(sec.includes("Your Capital Stays in Your Name. <em>In Your Own Brokerage Account.</em></h2>"));
+      has(sec, "The technology connects to your broker to execute trades only. Your funds remain in your own account, never pooled, never in our custody, and never withdrawable by us.");
+      assert.match(sec, /<p data-note=""[^>]*>You choose the broker\. Logos are trademarks of their owners and do not imply endorsement\.<\/p>/);
+      assert.doesNotMatch(html, /SIPC|FDIC|insured/i);
+    });
+    it("02 · WHAT'S INCLUDED: heading, body, the eight dash-list items", () => {
+      const sec = section("included");
+      has(sec, "02 · WHAT'S INCLUDED");
+      assert.ok(sec.includes("Systematic Execution, Handled for You. <em>Your Account Stays Yours.</em></h2>"));
+      has(sec, "We handle the technical setup so decisions follow a disciplined, rules-based process, reducing reliance on emotional decision-making.");
+      assert.equal(DEMO.included.items.length, 8);
+      const items = [...sec.matchAll(/<li>([^<]*)<\/li>/g)].map((m) => m[1]);
+      assert.deepEqual(items, DEMO.included.items.map(esc));
+      for (const placeholder of ["Setup within [X] hours", "Real-time performance dashboard [confirm]", "Dedicated coach [confirm]"]) has(sec, placeholder);
+    });
+    it("CTA band: label, heading, body, the gold link to #apply, the fine line", () => {
+      const sec = section("cta");
+      has(sec, "PRIVATE WALKTHROUGH");
+      assert.ok(sec.includes("See the System <em>for Yourself.</em></h2>"));
+      has(sec, "Complete a short application and choose a time for a one-on-one walkthrough of the strategies, the process, and how it runs inside your own brokerage account.");
+      assert.match(sec, /<a href="#apply" data-cta="band" class="d-btn">Apply for a Private Walkthrough<svg/);
+      has(sec, "No pressure to move your money. Trading involves risk.");
+    });
+    it("mobile sticky bar: one link to #apply, hidden and inert until scrolled", () => {
+      const bar = html.match(/<div data-sticky-cta=""[\s\S]*?<\/div>/)[0];
+      assert.match(bar, /data-shown="false"/);
+      assert.match(bar, /\binert\b/);
+      assert.match(bar, /<a href="#apply" data-cta="sticky" class="d-btn">Apply for a Private Walkthrough<\/a>/);
+      assert.equal((html.match(/data-cta="/g) ?? []).length, 2, "band + sticky, nothing else");
+    });
+    it("footer: wordmark, publisher, the three links, Performance + General, the Meta line", () => {
+      const footer = html.match(/<footer[\s\S]*?<\/footer>/)[0];
+      assert.match(footer, /class="d-wordmark"[^>]*>Quant<span>Farming<\/span>/);
+      has(footer, "Published by Algo Trades LLC");
+      assert.match(footer, /<a href="\/terms">Terms<\/a><a href="\/privacy">Privacy<\/a><a href="\/disclosures">Full Disclosures<\/a>/);
+      const t = text(footer);
+      for (const phrase of [
+        "hypothetical back-tested results",
+        "not an actual trading record",
+        "does not guarantee future results",
+        "most traders lose money",
+        "technology provider only",
+        "not personalized financial",
+        "not registered with any U.S. regulatory authority",
+        "Consult a licensed professional",
+        "This site is not part of Facebook or Meta.",
+      ]) assert.ok(t.includes(phrase), `footer: ${phrase}`);
+    });
+    it("section order matches the reference page", () => {
+      const order = ['data-section="social"', "<h1", 'data-section="stats"', 'data-section="step-1"', 'data-section="step-2"', 'data-section="ownership"', 'data-section="included"', 'data-section="cta"', "<footer", "data-sticky-cta"];
+      let at = -1;
+      for (const m of order) {
+        const i = html.indexOf(m);
+        assert.ok(i > at, `order: ${m}`);
+        at = i;
+      }
+    });
+    it("no dollar or percent sign outside the footer disclaimers, none in the data file", () => {
+      const body = text(html.replace(/<footer[\s\S]*?<\/footer>/, ""));
+      assert.doesNotMatch(body, /\$/, "dollar sign on /demo");
+      assert.doesNotMatch(body, /%/, "percent sign on /demo");
+      assert.doesNotMatch(body, /\b(CAGR|Sharpe|drawdown|annualized|per (year|month))\b/i, "performance wording on /demo");
+      const { footer, ...rest } = DEMO;
+      assert.doesNotMatch(JSON.stringify(rest), /[$%]/, "dollar or percent sign in data/demo.ts outside footer");
+      assert.ok(footer.performance.length > 0);
+    });
+    it("no em dashes, noindex", () => {
+      assert.doesNotMatch(html, /—/);
+      assert.doesNotMatch(JSON.stringify(DEMO), /—/);
+      assert.match(html, NOINDEX);
+    });
+  });
+  describe("/demo/thank-you", () => {
+    let html;
+    before(async () => {
+      const r = await get("/demo/thank-you");
+      assert.equal(r.status, 200);
+      html = r.html.replaceAll("<!-- -->", "");
+    });
+    it("Application received, and the team-will-call copy while no calendar is set", () => {
+      assert.match(html, /<h1 class="d-h1">Application received\.<\/h1>/);
+      assert.equal(DEMO.booking.calendarUrl, "");
+      assert.match(html, /<p data-next-step="call"/);
+      assert.ok(html.includes("will call you to schedule your private walkthrough"));
+      assert.doesNotMatch(html, /<iframe|data-section="calendar"/);
+    });
+    it("factsheet block: the full PDF as a download, with the hypothetical disclaimer line", () => {
+      const sec = html.match(/<section data-section="factsheet"[\s\S]*?<\/section>/)[0];
+      assert.match(sec, /<a href="\/factsheet\.pdf" download="[^"]+\.pdf" class="d-btn">Download the factsheet \(PDF\)<\/a>/);
+      assert.match(sec, /<p data-disclaimer=""[^>]*>Hypothetical back-tested performance, not an actual trading record\./);
+      assert.ok(sec.includes("neither an indication nor a guarantee of future results"));
+    });
+    it("cream theme, the demo footer, no form, no video, no CTA, no em dashes, noindex", () => {
+      assert.match(html, /<div class="[^"]*\bdemo\b[^"]*">/);
+      assert.match(html, /href="\/disclosures"/);
+      assert.doesNotMatch(html, /vsl-frame|vidalytics|data-demo-form|data-cta=|<button/i);
+      assert.doesNotMatch(html, /—/);
+      assert.match(html, NOINDEX);
+    });
+  });
+  it("/factsheet.pdf: the whole file, served as a PDF, never indexed", async () => {
+    const r = await fetch(`http://localhost:${PORT}/factsheet.pdf`);
+    assert.equal(r.status, 200);
+    assert.match(r.headers.get("content-type"), /^application\/pdf/);
+    assert.match(r.headers.get("x-robots-tag"), /noindex/);
+    const served = Buffer.from(await r.arrayBuffer());
+    const onDisk = readFileSync(new URL("../public/factsheet.pdf", import.meta.url));
+    assert.equal(served.subarray(0, 5).toString(), "%PDF-");
+    assert.ok(served.equals(onDisk), "served bytes equal public/factsheet.pdf");
+  });
+  it("/disclosures: provider, no custody, not registered, hypothetical; cream theme, noindex", async () => {
+    const { status, html } = await get("/disclosures");
+    assert.equal(status, 200);
+    assert.match(html, /<div class="[^"]*\bdemo\b[^"]*">/);
+    for (const phrase of [
+      "is a technology provider only",
+      "We do not take custody of, hold, receive, control or have access to any client money",
+      "do not exercise discretionary authority over any account",
+      "We are not registered with",
+      "Commodity Futures Trading Commission",
+      "not an offer",
+      "not an actual trading record",
+      "HYPOTHETICAL PERFORMANCE RESULTS HAVE MANY INHERENT LIMITATIONS",
+      "substantial risk of",
+      "Algo Trades LLC",
+    ]) assert.ok(html.replaceAll("<!-- -->", "").includes(phrase), `disclosures: ${phrase}`);
+    assert.doesNotMatch(html, /—/);
+    assert.match(html, NOINDEX);
+  });
   it("/bio/thank-you: same copy as /thank-you, no video, noindex", async () => {
     const a = await get("/thank-you");
     const b = await get("/bio/thank-you");
@@ -502,6 +712,12 @@ describe("Lead relay (Meta unconfigured: decided, not sent)", () => {
     assert.equal(r.json.form, "webinar");
     assert.equal(r.json.event_id, "webinar-event-id-0001");
     assert.equal(r.json.event_source_url, `${ORIGIN}/webinar`);
+  });
+  it("demo: event_source_url is the forced /demo landing_path, hidden event_id carried", async () => {
+    const r = await post(demoSubmission({ hidden: { event_id: "demo-event-id-0001" } }));
+    assert.equal(r.json.form, "demo");
+    assert.equal(r.json.event_id, "demo-event-id-0001");
+    assert.equal(r.json.event_source_url, `${ORIGIN}/demo`);
   });
   it("falls back to tf_<token> when the hidden event_id is missing", async () => {
     const r = await post(submission({ hidden: { event_id: "" }, mutate: (d) => { d.form_response.token = "tok_fallback"; } }));

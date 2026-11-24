@@ -6,9 +6,11 @@
 // the HMAC check is the only thing in front of it. A missing
 // TYPEFORM_WEBHOOK_SECRET rejects every request with 401 (fail closed).
 //
-// TWO FORMS, ONE WEBHOOK, ONE SECRET. The VSL form (NEXT_PUBLIC_TYPEFORM_ID,
-// opened from /) and the bio form (NEXT_PUBLIC_TYPEFORM_ID_BIO, opened from
-// /bio) both deliver here, each configured in Typeform with the same
+// FOUR FORMS, ONE WEBHOOK, ONE SECRET. The VSL form (NEXT_PUBLIC_TYPEFORM_ID,
+// opened from /), the bio form (NEXT_PUBLIC_TYPEFORM_ID_BIO, /bio), the
+// webinar form (NEXT_PUBLIC_TYPEFORM_ID_WEBINAR, /webinar) and the demo form
+// (NEXT_PUBLIC_TYPEFORM_ID_DEMO, inline on /demo) all deliver here, each
+// configured in Typeform with the same
 // TYPEFORM_WEBHOOK_SECRET. The delivery's form_response.form_id is matched
 // against APPLICATION_FORMS; any other form id is 200 + skipped: the
 // signature proves it came from our Typeform account, but a form this app

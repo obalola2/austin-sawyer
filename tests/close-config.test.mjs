@@ -13,8 +13,16 @@ import {
 } from "../config/tracking.ts";
 
 describe("application forms", () => {
-  it("three forms: vsl, bio, webinar", () => {
-    assert.deepEqual(Object.keys(APPLICATION_FORMS), ["vsl", "bio", "webinar"]);
+  it("four forms: vsl, bio, webinar, demo", () => {
+    assert.deepEqual(Object.keys(APPLICATION_FORMS), ["vsl", "bio", "webinar", "demo"]);
+  });
+  it("demo: cta_source demo, landing_path /demo, its own thank-you, no extra submit event", () => {
+    const f = APPLICATION_FORMS.demo;
+    assert.equal(f.envKey, "NEXT_PUBLIC_TYPEFORM_ID_DEMO");
+    assert.equal(f.ctaSource, "demo");
+    assert.equal(f.landingPath, "/demo");
+    assert.equal(f.thankYouPath, "/demo/thank-you");
+    assert.equal(f.submitEvent, null);
   });
   it("webinar: cta_source webinar, landing_path /webinar, its own thank-you, WebinarRegistration on submit", () => {
     const f = APPLICATION_FORMS.webinar;
@@ -28,6 +36,7 @@ describe("application forms", () => {
   it("only the webinar form fires an extra submit event", () => {
     assert.equal(APPLICATION_FORMS.vsl.submitEvent, null);
     assert.equal(APPLICATION_FORMS.bio.submitEvent, null);
+    assert.equal(APPLICATION_FORMS.demo.submitEvent, null);
   });
 });
 

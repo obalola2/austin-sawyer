@@ -3,7 +3,8 @@
 // Vidalytics player, the only source of vsl_play and vsl_watch_*.
 //
 // `video` picks the embed: "vsl" (/, the default) or "webinar" (the /webinar
-// hero, its own NEXT_PUBLIC_VIDALYTICS_WEBINAR_* ids). Both report the same
+// hero, its own NEXT_PUBLIC_VIDALYTICS_WEBINAR_* ids) or "demo" (/demo Step 1,
+// NEXT_PUBLIC_VIDALYTICS_DEMO_* ids). All report the same
 // vsl_play / vsl_watch_* events. `tracked={false}` mounts the embed with NO
 // listeners, for /webinar/thank-you, which is PageView only.
 //
@@ -23,6 +24,10 @@ const EMBEDS = {
   webinar: {
     embedId: VENDORS.vidalyticsWebinarEmbedId,
     accountId: VENDORS.vidalyticsWebinarAccountId,
+  },
+  demo: {
+    embedId: VENDORS.vidalyticsDemoEmbedId,
+    accountId: VENDORS.vidalyticsDemoAccountId,
   },
 } as const;
 

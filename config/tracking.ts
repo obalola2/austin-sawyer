@@ -29,11 +29,16 @@ export const VENDORS = {
   typeformIdBio: process.env.NEXT_PUBLIC_TYPEFORM_ID_BIO ?? "",
   /** The /webinar registration form. A THIRD Typeform, same 16 hidden fields. */
   typeformIdWebinar: process.env.NEXT_PUBLIC_TYPEFORM_ID_WEBINAR ?? "",
+  /** The /demo application form, embedded INLINE. A FOURTH Typeform, same 16 hidden fields. */
+  typeformIdDemo: process.env.NEXT_PUBLIC_TYPEFORM_ID_DEMO ?? "",
   vidalyticsEmbedId: process.env.NEXT_PUBLIC_VIDALYTICS_ID ?? "",
   vidalyticsAccountId: process.env.NEXT_PUBLIC_VIDALYTICS_ACCOUNT_ID ?? "",
   /** The /webinar hero video. Its own embed snippet; set BOTH or NEITHER. */
   vidalyticsWebinarEmbedId: process.env.NEXT_PUBLIC_VIDALYTICS_WEBINAR_ID ?? "",
   vidalyticsWebinarAccountId: process.env.NEXT_PUBLIC_VIDALYTICS_WEBINAR_ACCOUNT_ID ?? "",
+  /** The /demo Step 1 video. Its own embed snippet; set BOTH or NEITHER. */
+  vidalyticsDemoEmbedId: process.env.NEXT_PUBLIC_VIDALYTICS_DEMO_ID ?? "",
+  vidalyticsDemoAccountId: process.env.NEXT_PUBLIC_VIDALYTICS_DEMO_ACCOUNT_ID ?? "",
   /** Scaffolded, OFF. Flip `enabled` AND set the id to go live. */
   tiktok: {
     enabled: false,
@@ -112,18 +117,19 @@ export const HIDDEN_FIELDS = [
 export type HiddenField = (typeof HIDDEN_FIELDS)[number];
 
 /** Closed union: a typo here would open an unwatched bucket in reporting. */
-export type CtaSource = "hero" | "ig_bio" | "webinar";
+export type CtaSource = "hero" | "ig_bio" | "webinar" | "demo";
 
 /**
  * Which control on the page was clicked. Rides on cta_click as `cta_button`
  * ONLY (event params); never a hidden field, never part of cta_source.
  */
-export type CtaButton = "hero" | "nav" | "mid" | "final" | "sticky";
+export type CtaButton = "hero" | "nav" | "mid" | "final" | "sticky" | "band";
 
 /* ── application forms ───────────────────────────────────────────────────── */
 
 /**
- * One entry per Typeform. A page opens exactly one of these; the webhook
+ * One entry per Typeform. A page opens exactly one of these (/demo embeds its
+ * form inline instead of opening a popup, see lib/typeform.ts); the webhook
  * accepts submissions from every one with a configured id and skips the rest.
  *
  * `ctaSource` is FORCED into the hidden field regardless of where the click
@@ -158,6 +164,14 @@ export const APPLICATION_FORMS = {
     landingPath: "/webinar",
     thankYouPath: "/webinar/thank-you",
     submitEvent: EVENTS.webinarRegistration,
+  },
+  demo: {
+    typeformId: VENDORS.typeformIdDemo,
+    envKey: "NEXT_PUBLIC_TYPEFORM_ID_DEMO",
+    ctaSource: "demo",
+    landingPath: "/demo",
+    thankYouPath: "/demo/thank-you",
+    submitEvent: null,
   },
 } as const satisfies Record<
   string,

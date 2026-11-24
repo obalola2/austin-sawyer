@@ -1,4 +1,5 @@
-// Typeform POPUP with hidden-field attribution.
+// Typeform POPUP (/, /bio, /webinar) and INLINE widget (/demo), both with
+// hidden-field attribution.
 //
 // All hidden fields in config/tracking.ts HIDDEN_FIELDS must exist on the form
 // with EXACTLY those names (Typeform silently drops unrecognised ones).
@@ -9,10 +10,16 @@
 // server only when event_name AND event_id match, so the popup is built once
 // and reopened and never rebuilt with a new id.
 //
-// THREE FORMS, one module: APPLICATION_FORMS in config/tracking.ts names the
+// FOUR FORMS, one module: APPLICATION_FORMS in config/tracking.ts names the
 // Typeform id, the forced cta_source and (for /bio and /webinar) the forced
 // landing_path. A page opens exactly one form. The webinar form also fires
 // its custom submitEvent (WebinarRegistration) next to the Lead, same id.
+//
+// /demo embeds its form inline in the Step 2 card (mountInlineApplication):
+// same hidden fields, same one-id-per-page-load rule, same submit path. The
+// only difference is application_start, which fires on Typeform's "submission
+// start" (first interaction) instead of onReady: an inline form is ready on
+// page load, and that would make application_start equal PageView.
 //
 // After the Lead is dispatched, onSubmit closes the popup and sends the top
 // window to the form's thankYouPath (/thank-you for the VSL form,
@@ -22,8 +29,9 @@
 // "redirect on completion" setting; the redirect lives here so the Lead is
 // guaranteed to go first.
 
-import { createPopup } from "@typeform/embed";
+import { createPopup, createWidget } from "@typeform/embed";
 import "@typeform/embed/build/css/popup.css";
+import "@typeform/embed/build/css/widget.css";
 import {
   APPLICATION_FORMS,
   DEBUG,
@@ -54,10 +62,10 @@ type Popup = ReturnType<typeof createPopup>;
  */
 const CONFIRMATION_DELAY_MS = 800;
 
-function goToConfirmation(popup: Popup, thankYouPath: string): void {
+function goToConfirmation(close: (() => void) | null, thankYouPath: string): void {
   if (typeof window === "undefined") return;
   window.setTimeout(() => {
-    popup.close();
+    close?.();
     // Full navigation on purpose (same as raph-lp): it tears the Typeform
     // overlay down with the page, and this module has no router instance.
     window.location.assign(thankYouPath);
@@ -66,6 +74,12 @@ function goToConfirmation(popup: Popup, thankYouPath: string): void {
 
 /** One popup + one event_id per form, built on first click and reused. */
 const popups: Partial<Record<ApplicationForm, { popup: Popup; eventId: string }>> = {};
+/**
+ * One event_id per INLINE form per page load. Module scope, so a remount
+ * (StrictMode, or the widget being rebuilt) reuses the id and never mints a
+ * second one.
+ */
+const inlineEventIds: Partial<Record<ApplicationForm, string>> = {};
 
 export function buildHiddenFields(form: ApplicationForm, evId: string): Record<HiddenField, string> {
   const spec = APPLICATION_FORMS[form];
@@ -93,13 +107,47 @@ export function buildHiddenFields(form: ApplicationForm, evId: string): Record<H
   return hidden;
 }
 
+/**
+ * The submit path shared by the popup and the inline widget. Browser half of
+ * the deduplicated Lead, SAME id as the hidden field the webhook will send to
+ * CAPI. Immediate, client-side; the redirect is deferred so nothing can
+ * cancel the beacon.
+ */
+function onSubmitted(
+  form: ApplicationForm,
+  applicationEventId: string,
+  responseId: string | undefined,
+  close: (() => void) | null
+): void {
+  const spec = APPLICATION_FORMS[form];
+  const ctaSource = spec.ctaSource;
+  once(
+    EVENTS.lead,
+    { cta_source: ctaSource, response_id: responseId ?? "" },
+    { eventId: applicationEventId }
+  );
+  // The form's own custom event (webinar: WebinarRegistration), SAME id.
+  if (spec.submitEvent) {
+    once(
+      spec.submitEvent,
+      { cta_source: ctaSource, response_id: responseId ?? "" },
+      { eventId: applicationEventId }
+    );
+  }
+  googleAdsLeadConversion(applicationEventId); // no-op while Google Ads is OFF
+  if (DEBUG) {
+    console.log("[typeform] Lead fired with hidden-field event_id", applicationEventId);
+  }
+  // Only after the Lead has been dispatched. See CONFIRMATION_DELAY_MS.
+  goToConfirmation(close, spec.thankYouPath);
+}
+
 /** Open the application form. Called ONLY from ApplyButton. */
 export function openApplication(form: ApplicationForm): void {
   const spec = APPLICATION_FORMS[form];
   const formId = spec.typeformId;
   if (!formId) {
     // console.ERROR: the visitor clicked and nothing opened. Not a warning.
-     
     console.error(`[typeform] ${spec.envKey} is unset, so the CTA is inert. Set it and redeploy.`);
     return;
   }
@@ -115,7 +163,6 @@ export function openApplication(form: ApplicationForm): void {
   const ctaSource = spec.ctaSource;
 
   if (DEBUG) {
-     
     console.log("[typeform] opening popup", { form, event_id: applicationEventId, hidden });
   }
 
@@ -128,37 +175,60 @@ export function openApplication(form: ApplicationForm): void {
         once(EVENTS.applicationStart, { cta_source: ctaSource });
       },
       onSubmit: ({ responseId }) => {
-        // Browser half of the deduplicated Lead, SAME id as the hidden field
-        // the webhook will send to CAPI. Immediate, client-side. The redirect
-        // below is deferred so nothing can cancel the beacon.
-        once(
-          EVENTS.lead,
-          { cta_source: ctaSource, response_id: responseId ?? "" },
-          { eventId: applicationEventId }
-        );
-        // The form's own custom event (webinar: WebinarRegistration), SAME id.
-        if (spec.submitEvent) {
-          once(
-            spec.submitEvent,
-            { cta_source: ctaSource, response_id: responseId ?? "" },
-            { eventId: applicationEventId }
-          );
-        }
-        googleAdsLeadConversion(applicationEventId); // no-op while Google Ads is OFF
-        if (DEBUG) {
-           
-          console.log("[typeform] Lead fired with hidden-field event_id", applicationEventId);
-        }
-        // Only after the Lead has been dispatched. See CONFIRMATION_DELAY_MS.
-        goToConfirmation(popup, spec.thankYouPath);
+        onSubmitted(form, applicationEventId, responseId, () => popup.close());
       },
     });
   } catch (err) {
-     
     console.error("[typeform] createPopup failed", err);
     return;
   }
 
   popups[form] = { popup, eventId: applicationEventId };
   popup.open();
+}
+
+/**
+ * Mount the application form INLINE into `container` (/demo Step 2). Called
+ * ONLY from components/demo/InlineApplication.tsx, which waits for the Meta
+ * `_fbp` cookie first: the hidden fields are frozen into the iframe URL here,
+ * and a first-time visitor has no `_fbp` until the pixel script has run.
+ * Returns the unmount.
+ */
+export function mountInlineApplication(form: ApplicationForm, container: HTMLElement): () => void {
+  const spec = APPLICATION_FORMS[form];
+  const formId = spec.typeformId;
+  if (!formId) {
+    console.error(`[typeform] ${spec.envKey} is unset, so the inline form is not mounted. Set it and redeploy.`);
+    return () => {};
+  }
+
+  const applicationEventId = (inlineEventIds[form] ??= eventId());
+  const hidden = buildHiddenFields(form, applicationEventId);
+  const ctaSource = spec.ctaSource;
+
+  if (DEBUG) {
+    console.log("[typeform] mounting inline form", { form, event_id: applicationEventId, hidden });
+  }
+
+  try {
+    const widget = createWidget(formId, {
+      container,
+      hidden,
+      medium: "sawyer-vsl",
+      // Stay in the card on phones (the default takes over the whole screen).
+      inlineOnMobile: true,
+      // Never pull the page down to the form on load.
+      autoFocus: false,
+      onStarted: () => {
+        once(EVENTS.applicationStart, { cta_source: ctaSource });
+      },
+      onSubmit: ({ responseId }) => {
+        onSubmitted(form, applicationEventId, responseId, null);
+      },
+    });
+    return () => widget.unmount();
+  } catch (err) {
+    console.error("[typeform] createWidget failed", err);
+    return () => {};
+  }
 }
