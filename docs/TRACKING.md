@@ -1,25 +1,27 @@
 # Tracking: Sawyer / QuantFarming VSL
 
-Four landing pages, four forms, one spine. `/` is the VSL page and opens the
-VSL Typeform (`NEXT_PUBLIC_TYPEFORM_ID`, `cta_source: hero`); `/bio` is the
-Instagram-bio page (no video) and opens a SEPARATE Typeform
-(`NEXT_PUBLIC_TYPEFORM_ID_BIO`, `cta_source: ig_bio`, `landing_path: /bio`);
-`/webinar` is the live-training registration page and opens a THIRD Typeform
-(`NEXT_PUBLIC_TYPEFORM_ID_WEBINAR`, `cta_source: webinar`,
-`landing_path: /webinar`, see §5); `/demo` is the private-walkthrough page on
-its own cream theme and embeds a FOURTH Typeform INLINE
-(`NEXT_PUBLIC_TYPEFORM_ID_DEMO`, `cta_source: demo`, `landing_path: /demo`,
-see §6).
-All are declared in `APPLICATION_FORMS` (`config/tracking.ts`). Same spine as
-julia-lp / raph-lp:
+Three landing pages, three forms, one spine. `/` is the Education + Black
+Friday page on the cream theme: the VSL in Step 1 and the application
+Typeform embedded INLINE in Step 2 (`NEXT_PUBLIC_TYPEFORM_ID`, see §6);
+`/bio` is the Instagram-bio page (no video) and opens a SEPARATE Typeform in a
+popup (`NEXT_PUBLIC_TYPEFORM_ID_BIO`, `cta_source: ig_bio`,
+`landing_path: /bio`); `/webinar` is the live-training registration page and
+opens a THIRD Typeform (`NEXT_PUBLIC_TYPEFORM_ID_WEBINAR`,
+`cta_source: webinar`, `landing_path: /webinar`, see §5). `/demo` is retired:
+it 308-redirects to `/` with its query string, and `/demo/thank-you` to
+`/thank-you`.
+All forms are declared in `APPLICATION_FORMS` (`config/tracking.ts`). Same
+spine as julia-lp / raph-lp:
 attribution captured at module scope → `track()` fans out to Meta pixel + GA4 +
-dataLayer with a shared `event_id` → Typeform popup carries attribution as
-hidden fields → browser **Lead** fires from the popup `onSubmit` → signed webhook
+dataLayer with a shared `event_id` → the Typeform carries attribution as
+hidden fields → browser **Lead** fires from the form's `onSubmit` → signed webhook
 relays the server-side **Lead** via CAPI with the same `event_id` → Meta dedupes
 browser + server on `(event_name, event_id)`. Typeform → Close is owned by
 **Make**; a Close webhook relays lead status changes back to CAPI (§4).
 
-Config lives in `config/tracking.ts`. Nothing else reads env for tracking.
+Config lives in `config/tracking.ts`. Nothing else reads env for tracking
+(the server-only tokens are read where they are used, and `FACTSHEET_PUBLIC`
+in `app/confirmed/page.tsx`).
 
 ## 1. Environment keys
 
@@ -29,21 +31,29 @@ Config lives in `config/tracking.ts`. Nothing else reads env for tracking.
 | `META_CAPI_TOKEN` | Events Manager → Settings → Conversions API | **server only** |
 | `META_TEST_EVENT_CODE` | Events Manager → Test Events | server, temporary |
 | `NEXT_PUBLIC_GA4_ID` | GA4 Admin → Data Streams (G-…) | public |
-| `NEXT_PUBLIC_TYPEFORM_ID` | form.typeform.com/to/**id**, the VSL form opened from `/` | public + server (webhook gate) |
+| `NEXT_PUBLIC_TYPEFORM_ID` | form.typeform.com/to/**id**, the application form embedded inline on `/`; unset → "Applications open soon." in the form column | public + server (webhook gate) |
+| `NEXT_PUBLIC_TYPEFORM_ENDING_QUALIFIED_REF` | the `ref` of that form's QUALIFIED ending (Typeform → the ending → its block reference); unset → every ending button goes to `/confirmed` and no `QualifiedLead` is sent | public + server (webhook) |
 | `NEXT_PUBLIC_TYPEFORM_ID_BIO` | the separate bio form opened from `/bio` | public + server (webhook gate) |
 | `NEXT_PUBLIC_TYPEFORM_ID_WEBINAR` | the webinar registration form opened from `/webinar`; unset → "Registration opens soon" toast | public + server (webhook gate) |
-| `NEXT_PUBLIC_TYPEFORM_ID_DEMO` | the demo application form embedded inline on `/demo`; unset → "Applications open soon." in the form column | public + server (webhook gate) |
-| `TYPEFORM_WEBHOOK_SECRET` | Typeform → Connect → Webhooks, ONE value typed on ALL FOUR forms' webhooks | **server only** |
+| `TYPEFORM_WEBHOOK_SECRET` | Typeform → Connect → Webhooks, ONE value typed on ALL THREE forms' webhooks | **server only** |
 | `CLOSE_API_KEY` | Close → Settings → Developer → API Keys | **server only** |
 | `CLOSE_WEBHOOK_SIGNATURE_KEY` | printed once by `npm run close:register` | **server only** |
-| `NEXT_PUBLIC_VIDALYTICS_ID` | embed snippet `vidalytics_embed_{ID}` | public |
-| `NEXT_PUBLIC_VIDALYTICS_ACCOUNT_ID` | embed snippet `/embeds/{ACCOUNT}/{ID}/` | public |
+| `NEXT_PUBLIC_VIDALYTICS_ID` | the Step 1 video on `/`: embed snippet `vidalytics_embed_{ID}` | public |
+| `NEXT_PUBLIC_VIDALYTICS_ACCOUNT_ID` | same snippet, `/embeds/{ACCOUNT}/{ID}/`; both or neither | public |
 | `NEXT_PUBLIC_VIDALYTICS_WEBINAR_ID` / `_WEBINAR_ACCOUNT_ID` | the `/webinar` hero video's own embed snippet, both or neither | public |
-| `NEXT_PUBLIC_VIDALYTICS_DEMO_ID` / `_DEMO_ACCOUNT_ID` | the `/demo` Step 1 video's own embed snippet, both or neither | public |
+| `FACTSHEET_PUBLIC` | `true` shows the factsheet download card on `/confirmed`. Default off. Read at build | server, build time |
+| `NEXT_PUBLIC_ICLOSED_URL` | the iClosed scheduler URL. Only read while `APPLICATION_PROVIDER` is `"iclosed"` (§6) | public |
+| `ICLOSED_WEBHOOK_TOKEN` | a long random string you choose; goes on the iClosed webhook URLs as `?token=` (§6) | **server only** |
 | `NEXT_PUBLIC_SITE_URL` | `https://apply.quantfarmingteam.io` | public + server |
 | `NEXT_PUBLIC_TIKTOK_PIXEL_ID` | TikTok Events Manager, **OFF** | public |
 | `NEXT_PUBLIC_GOOGLE_ADS_ID` / `_LEAD_LABEL` | Google Ads conversion, **OFF** | public |
 | `NEXT_PUBLIC_TRACK_DEBUG` | `true` locally only | public |
+
+Every `NEXT_PUBLIC_*` value is inlined at build, and `/` and `/confirmed` are
+prerendered, so **any change to a key in this table needs a redeploy**, the
+server-only ones included (a redeploy is how Vercel hands a function its new
+env). `NEXT_PUBLIC_TYPEFORM_ID_DEMO` and `NEXT_PUBLIC_VIDALYTICS_DEMO_*` are no
+longer read by anything and can be deleted from Vercel.
 
 TikTok and Google Ads are scaffolded in `lib/pixels.ts` behind
 `VENDORS.tiktok.enabled` / `VENDORS.googleAds.enabled` (both `false`). Flip the
@@ -65,7 +75,7 @@ pixel inits. Stored in `localStorage` + cookie `qf_attr`.
 | `referrer` | `document.referrer` | first touch wins |
 | `lead_id` | generated UUID | once per visitor |
 
-## 3. Typeform hidden fields (create ALL, exact names, on ALL FOUR forms)
+## 3. Typeform hidden fields (create ALL 16, exact names, on ALL THREE forms)
 
 ```
 lead_id  event_id  cta_source
@@ -78,15 +88,14 @@ Typeform silently drops hidden fields that don't exist on the form.
 `event_id` is the dedup key. Without it every Lead counts twice.
 `gclid` and `ttclid` are not carried: this is a Meta-only stack.
 
-Two values are FORCED per form rather than read from the captured attribution
-(`APPLICATION_FORMS` in `config/tracking.ts`):
+`cta_source` and `landing_path` per form (`APPLICATION_FORMS` in
+`config/tracking.ts`):
 
 | Form | Page | `cta_source` | `landing_path` | After submit |
 |---|---|---|---|---|
-| `vsl` (`NEXT_PUBLIC_TYPEFORM_ID`) | `/` | `hero` | captured first touch | `/thank-you` |
-| `bio` (`NEXT_PUBLIC_TYPEFORM_ID_BIO`) | `/bio` | `ig_bio` | `/bio` | `/bio/thank-you` |
-| `webinar` (`NEXT_PUBLIC_TYPEFORM_ID_WEBINAR`) | `/webinar` | `webinar` | `/webinar` | `/webinar/thank-you` |
-| `demo` (`NEXT_PUBLIC_TYPEFORM_ID_DEMO`, inline) | `/demo` | `demo` | `/demo` | `/demo/thank-you` |
+| `vsl` (`NEXT_PUBLIC_TYPEFORM_ID`, inline) | `/` | the last CTA clicked before the form mounted (`step1`, `room`, `included`, `selective`, `faq`, `closer`, `sticky`), else `direct` | captured first touch | nothing: the ending screen stays in the card; the qualified ending's button goes to `/confirmed?lead_id=…` (§6) |
+| `bio` (`NEXT_PUBLIC_TYPEFORM_ID_BIO`, popup) | `/bio` | `ig_bio` (forced) | `/bio` (forced) | `/bio/thank-you` |
+| `webinar` (`NEXT_PUBLIC_TYPEFORM_ID_WEBINAR`, popup) | `/webinar` | `webinar` (forced) | `/webinar` (forced) | `/webinar/thank-you` |
 
 So a `/bio` applicant is attributed to `/bio` (and `event_source_url` ends in
 `/bio`) even if the visitor first landed on `/` weeks earlier. Everything else
@@ -99,13 +108,13 @@ Meta ad URL template (Ads Manager → ad → Website URL / URL parameters):
 ```
 
 Webhook URL: `https://apply.quantfarmingteam.io/api/webhooks/typeform`,
-secret = `TYPEFORM_WEBHOOK_SECRET`, configured on **all four** forms with the
-**same** secret. The route matches `form_response.form_id` against the four
+secret = `TYPEFORM_WEBHOOK_SECRET`, configured on **all three** forms with the
+**same** secret. The route matches `form_response.form_id` against the three
 configured ids and answers `200 {skipped: "unknown_form"}` for anything else
 (a form this app never opened carries no hidden fields and would relay a Lead
 nobody saw); an unset id never matches. Every accepted Lead is logged
 (`[webhook] Lead received` / `Lead relayed to CAPI`) and answered with
-`form: "vsl" | "bio" | "webinar" | "demo"`. Partial responses are refused in code.
+`form: "vsl" | "bio" | "webinar"`. Partial responses are refused in code.
 
 Optional: a short-text question with ref `first_name` / `last_name` is hashed
 into CAPI `fn` / `ln` for better match quality.
@@ -115,14 +124,16 @@ into CAPI `fn` / `ln` for better match quality.
 | Event | Where | Meta | GA4 | Notes |
 |---|---|---|---|---|
 | `PageView` | every route | standard | ✓ | `once()` per page load |
-| `ViewContent` | `/`, `/bio`, `/webinar`, `/demo` | standard | ✓ | `/`: VSL frame ≥50% visible, `content_name: vsl`; `/bio`: hero CTA block ≥50% visible, `content_name: bio`; `/webinar`: hero video frame ≥50% visible, `content_name: webinar`; `/demo`: Step 1 video frame ≥50% visible, `content_name: demo` |
-| `vsl_play` | `/`, `/webinar`, `/demo` | custom | ✓ | first `play` on the Vidalytics `<video>`; never on `/bio`, `/bio/thank-you`, `/demo/thank-you` (no video) or `/webinar/thank-you` (untracked embed) |
-| `vsl_watch_25/50/75/100` | `/`, `/webinar`, `/demo` | custom | ✓ | `timeupdate` ratio; 100 at ≥95% or `ended` |
-| `cta_click` | `/`, `/bio`, `/webinar`, `/demo` | custom | ✓ | `cta_source: hero` on `/`, `ig_bio` on `/bio`, `webinar` on `/webinar`, `demo` on `/demo`; on `/bio` also `cta_button: nav \| hero`, on `/webinar` `cta_button: nav \| hero \| mid \| final \| sticky`, on `/demo` `cta_button: band \| sticky` (params only, never a hidden field) |
-| `application_start` | `/`, `/bio`, `/webinar`, `/demo` | custom | ✓ | Typeform popup `onReady`; on `/demo` the inline form's `onStarted` (first interaction, see §6); same `cta_source` |
-| **`Lead`** | `/`, `/bio`, `/webinar` popup `onSubmit`, `/demo` inline `onSubmit` | standard | ✓ | browser half, immediate; `event_id` = hidden field |
+| `ViewContent` | `/`, `/bio`, `/webinar`, `/confirmed` | standard | ✓ | `/`: Step 1 video frame ≥50% visible, `content_name: vsl`; `/bio`: hero CTA block ≥50% visible, `content_name: bio`; `/webinar`: hero video frame ≥50% visible, `content_name: webinar`; `/confirmed`: header band, `content_name: confirmed` |
+| `vsl_play` | `/`, `/webinar` | custom | ✓ | first `play` on the Vidalytics `<video>`; never on `/bio`, `/bio/thank-you`, `/confirmed` (no video) or `/webinar/thank-you` (untracked embed). Vidalytics' own native pixel stays OFF |
+| `vsl_watch_25/50/75/100` | `/`, `/webinar` | custom | ✓ | `timeupdate` ratio; 100 at ≥95% or `ended` |
+| `cta_click` | `/`, `/bio`, `/webinar` | custom | ✓ | on `/`: `cta_source` is the button itself, `step1 \| room \| included \| selective \| faq \| closer \| sticky`; `ig_bio` on `/bio` with `cta_button: nav \| hero`; `webinar` on `/webinar` with `cta_button: nav \| hero \| mid \| final \| sticky` (`cta_button` is params only, never a hidden field) |
+| `application_start` | `/`, `/bio`, `/webinar` | custom | ✓ | on `/` the inline form's `onStarted` (first interaction, see §6); on the popups `onReady`; same `cta_source` rule as the hidden field |
+| **`Lead`** | `/` inline `onSubmit`, `/bio` and `/webinar` popup `onSubmit` | standard | ✓ (+ `generate_lead`) | browser half, immediate; `event_id` = hidden field. Never on `/confirmed` |
+| `confirmed_view` | `/confirmed` | not sent | ✓ | GA4 + dataLayer only, once, with the `lead_id` from the URL |
 | `WebinarRegistration` | `/webinar` popup `onSubmit` | custom | ✓ | browser only, fired right after the Lead with the SAME `event_id`; `cta_source: webinar` |
 | **`Lead`** (server) | webhook → CAPI | standard | n/a | **source of truth**; same `event_id` → deduped |
+| `QualifiedLead` (server) | Typeform webhook → CAPI | custom | n/a | only when `form_response.ending.ref` equals `NEXT_PUBLIC_TYPEFORM_ENDING_QUALIFIED_REF`; `event_id` = `<lead_id>-QualifiedLead`; same user_data as the Lead; no browser twin |
 | **`Schedule`** (server) | Close webhook → CAPI | standard | n/a | lead status → `Booked`; `content_name: sales_call` |
 | **`DepositPaid`** (server) | Close webhook → CAPI | custom | n/a | lead status → `Deposit Paid`; no value |
 | **`Purchase`** (server) | Close webhook → CAPI | standard | n/a | lead status → `Closed`; value from the opportunity |
@@ -134,27 +145,27 @@ attribution payload merged in.
 
 ### Lead: identical to julia-lp / raph-lp
 
-1. CTA click → `openApplication()` mints **one** `event_id` per page load and
-   builds the popup with it in the hidden fields. Reopening reuses the
-   instance; the id is never re-minted.
+1. One `event_id` is minted per page load and put in the form's hidden
+   fields: on `/` when the inline form mounts (`mountInlineApplication()`), on
+   `/bio` and `/webinar` on the first CTA click (`openApplication()`).
+   Remounting or reopening reuses it; the id is never re-minted.
 2. Typeform `onSubmit` → browser `Lead` fires immediately, client-side, with
    that `event_id` (`once()`, so a double callback cannot double-fire).
-3. ~800ms later (so the pixel beacon is on the wire) the same handler closes
-   the popup and sends the top window to the form's confirmation page:
-   `/thank-you` for the VSL form, `/bio/thank-you` for the bio form. **UX
-   only**: neither fires a Lead and no tracking depends on reaching them.
-   `/thank-you` mounts no analytics at all; `/bio/thank-you` is the same
-   shell and copy on its own route (PageView only) so bio confirmations stay
-   separable in GA4 by `page_path`. Do NOT enable Typeform's "redirect on
-   completion" setting on either form; the redirect lives in code so the Lead
-   always goes first.
+3. What happens next is UX only, and no tracking depends on it. On `/`
+   nothing navigates: the form's ending screen stays in the card (§6). On the
+   popups, ~800ms later (so the pixel beacon is on the wire) the handler
+   closes the popup and sends the window to `/bio/thank-you` or
+   `/webinar/thank-you` (PageView only). `/thank-you` is kept as a fallback
+   page and fires nothing. Do NOT enable Typeform's "redirect on completion"
+   setting on ANY form.
 4. Typeform webhook → CAPI `Lead` (server-side, the source of truth) with the
    same `event_id`, hashed email / phone / `external_id` (= `lead_id`), `fbp`,
    `fbc`, UA. Meta merges the pair on `(Lead, event_id)`.
 
-GA4 receives every event under its Meta name **and**, for the two that have a
-standard counterpart, a twin with the GA4 standard name so built-in reports
-populate: `PageView` also sends `page_view`, and `ViewContent` also sends `view_item`.
+GA4 receives every event under its Meta name **and**, for the three that have
+a standard counterpart, a twin with the GA4 standard name so built-in reports
+populate: `PageView` also sends `page_view`, `ViewContent` also sends
+`view_item`, and `Lead` also sends `generate_lead`.
 Same payload and `event_id` on both.
 
 Set the Meta **AEM** priority on the dataset: Lead › vsl_watch_50 › vsl_play ›
@@ -327,90 +338,138 @@ registrants rewatching it do not add to `vsl_play` / `vsl_watch_*`.
 Both routes are `noindex, nofollow` (`app/webinar/layout.tsx`); the `.ics`
 response carries `X-Robots-Tag: noindex`.
 
-## 6. Demo (`/demo`, `/demo/thank-you`, `/disclosures`)
+## 6. Home (`/`), `/confirmed` and the cream theme
 
-**Its own theme.** These three routes use the cream theme in
-`components/demo/` (`DemoTheme.tsx` + `demo.css`): cream `#F6F3EC`, panel
-`#FBF9F5`, hairline `#E6E1D6`, ink `#1D1F1C`, muted `#5F665F`, forest green
-`#163B2D`, dark green `#0F2A20`, gold `#B98B4E` / hover `#A77A41`, Source
-Serif 4 for display and Inter for body. Everything is scoped under the `.demo`
-wrapper with `--d-*` tokens; none of the site's dark tokens are read, and `/`,
-`/bio` and `/webinar` are untouched. The layout follows the full-page capture
-in `reference/vori-fullpage.pdf` (kept locally, not committed) section for section.
+**The theme.** `/`, `/confirmed`, `/terms`, `/privacy` and `/disclosures` use
+the cream theme in `components/cream/` (`CreamTheme.tsx` + `cream.css`): cream
+`#F6F3EC`, panel `#FBF9F5`, hairline `#E6E1D6`, ink `#1D1F1C`, muted
+`#5F665F`, forest green `#163B2D`, dark green `#0F2A20`, gold `#B98B4E` /
+hover `#A77A41`, Source Serif 4 for display and Inter for body. Everything is
+scoped under the `.demo` wrapper with `--d-*` tokens; `/bio`, `/webinar` and
+`/thank-you` still use the dark tokens in `app/globals.css`.
 
-**Content lives in one file: `data/demo.ts`.** Headline, stat tiles, both step
-bars, the application card (heading, bullets, consent line), sections 01 and
-02, the CTA band, the footer paragraphs, the thank-you copy and the factsheet
-block. Unknowns are marked in `[BRACKETS]` (`[XXX]`, `[X]`, `[confirm]`):
-search the file for `[` before launch. Four blocks are conditional and ship
-OFF:
+**Content lives in data files.** `data/home.ts` holds every line on `/` and
+the shared footer; `data/confirmed.ts` holds `/confirmed`; `data/offer.ts`
+holds the Black Friday deadline and everything derived from it.
 
-| Block | Renders when |
-|---|---|
-| "As Featured In:" press strip | `press.logos` has entries |
-| Broker / platform logo grid (section 01) | `ownership.logos` has entries |
-| Guarantee block | `guarantee` is set. Ships `null`; never invent one |
-| Booking calendar on `/demo/thank-you` | `booking.calendarUrl` is set; otherwise the page says the team will call |
+**Pending copy is `null`, and null is not rendered.** A block whose required
+copy is null is left out, a list item whose text is null is dropped, and a
+section with nothing left is not rendered at all. Filling the null turns it
+on. Nothing in `[BRACKETS]` can reach the page: `npm run copy:check` imports
+the data files and fails on any square bracket in `home.ts`, `confirmed.ts` or
+`offer.ts`, on the draft's placeholder markers and on an em dash in any data
+file. It runs before every `npm run build` (`prebuild`). The footer is the one
+block with a fallback instead of a gap: until the draft's Education /
+Testimonials / Risk paragraphs are all filled it prints the previous page's
+Performance / General disclosures, so no page ships without a risk
+disclosure.
 
-**Page order.** Press strip · social proof row · headline · 3 stat tiles ·
-Step 1 bar + video · Step 2 bar + application card · 01 account ownership ·
-02 what's included · guarantee · CTA band · footer, plus a mobile sticky bar.
-No performance figures: the tests fail on a `$` or `%` anywhere outside the
-footer, on either sign anywhere in `data/demo.ts` outside `footer`, on
-performance wording, on an SIPC / FDIC claim and on em dashes.
+**The offer clock.** `data/offer.ts` has `endsAt`
+(`2026-11-30T23:59:00-07:00`, Arizona, no DST) and `offerState(now)`, which
+returns every offer-dependent string: the line under each CTA, the FAQ line
+and the closer's label, heading, body and button. The date and time printed
+are formatted from `endsAt`, never typed. At `endsAt` they all swap to the
+evergreen variant in the same file. `lib/offer-state.ts` evaluates it on the
+SERVER inside a `"use cache"` function with the `minutes` profile, which
+makes `/` regenerate at most a minute after it goes stale (build output:
+`/ Revalidate 1m, Expire 1h`). So crawlers and visitors get the right copy in
+the HTML with no deploy and no client-side swap; the first request after a
+quiet spell of under an hour can still receive the previous render while the
+new one is generated behind it.
 
-**The form is inline, not a popup.** `components/demo/InlineApplication.tsx`
-mounts the `demo` form (`NEXT_PUBLIC_TYPEFORM_ID_DEMO`) into the right column
-of the Step 2 card through `mountInlineApplication()` in `lib/typeform.ts`:
-the same 16 hidden fields, `cta_source` forced to `demo`, `landing_path` forced
-to `/demo`, one `event_id` per page load (kept at module scope, so a remount
-never mints a second one). Three differences from the popup forms:
+**Page order.** Social proof row · headline · 3 stat tiles · Step 1 bar +
+video + CTA · Step 2 bar + application card · 01 the problem · 02 the room ·
+03 the Harvest Method (dark band, inline SVG) · 04 what's included · 05
+students · 06 mentor · the team · 07 is this for you · FAQ · closer (dark
+band) · footer, plus a mobile sticky bar. No performance or return figures:
+the tests fail on any `$` that is not the discount in a price context, on any
+`%` other than the payout split tile and the pull line's "the 1%", on
+performance wording, and on brackets and em dashes.
+
+**CTAs scroll, they do not open.** Every Apply button
+(`components/cream/ApplyCta.tsx`) is a link to `#apply` (smooth scroll is
+CSS) that fires `cta_click` with its own `cta_source` and remembers it
+(`lib/cta-source.ts`). The mobile sticky bar (`StickyBar.tsx`, phones only)
+appears once Step 1 has scrolled away and hides whenever the Step 2 card is
+on screen; `inert` while hidden.
+
+**The application form and the provider switch.** Step 2 renders
+`<ApplicationForm provider={APPLICATION_PROVIDER} />`
+(`config/tracking.ts`, `"typeform" | "iclosed"`).
+
+`typeform` (live). `TypeformApplication.tsx` mounts `NEXT_PUBLIC_TYPEFORM_ID`
+inline through `mountInlineApplication()`: `createWidget` with the 16 hidden
+fields, `inlineOnMobile`, `autoFocus: false`, `hideHeaders`, `hideFooter`,
+`opacity: 0`.
 
 1. **Mount timing.** The hidden fields are frozen into the iframe URL at mount.
    The mount waits until the card is within 800px of the viewport AND the Meta
    `_fbp` cookie exists (or 2.5s have passed), so a first-time visitor's
-   application still carries `fbp`.
-2. **`application_start`** fires on Typeform's `onStarted` (the visitor's first
-   interaction with the form), not `onReady`: an inline form is ready on page
-   load, which would make `application_start` equal `PageView`.
-3. **CTAs scroll, they do not open.** The band button and the mobile sticky bar
-   (`components/demo/ScrollCta.tsx`) are links to `#apply` that fire
-   `cta_click` with `cta_source: demo` and `cta_button: band | sticky`.
+   application still carries `fbp`. Because of that freeze, the `cta_source`
+   hidden field is the last CTA clicked BEFORE the mount, or `direct`; the
+   browser Lead reads it at submit time.
+2. **`application_start`** fires on `onStarted` (first interaction), not
+   `onReady`.
+3. **`onSubmit`** fires the browser `Lead` (+ GA4 `generate_lead`) with the
+   hidden-field `event_id`. It does NOT redirect.
+4. **`onEndingButtonClick({ ref })`**: when `ref` equals
+   `NEXT_PUBLIC_TYPEFORM_ENDING_QUALIFIED_REF` the visitor is sent to
+   `/confirmed?lead_id=<lead_id>` (lead_id only, no PII in the URL). Any other
+   ending does nothing, so the disqualified copy is read inline: give that
+   ending NO button. With the env unset every ending button counts as
+   qualified, with a console warning in dev.
 
-On submit: browser `Lead` with the hidden-field `event_id` → 800ms →
-`/demo/thank-you`. Do NOT enable Typeform's "redirect on completion" on this
-form either. With the env unset the form column shows "Applications open
-soon." and nothing mounts.
+Typeform setup for this form: all 16 hidden fields (§3); a qualified ending
+WITH a button, its ref in the env; a disqualified ending with NO button;
+"redirect on completion" OFF; the webhook URL and secret from §3.
 
-**Sticky bar.** `components/demo/DemoStickyBar.tsx`, phones only (hidden from
-768px up). It appears once the headline has scrolled away and hides whenever
-the Step 2 card is on screen, so it never covers the form; `inert` while
-hidden.
+`iclosed` (stub, off). `IClosedApplication.tsx` embeds
+`NEXT_PUBLIC_ICLOSED_URL` in an iframe with the same 16 keys appended as URL
+params. The Lead's active path is the WEBHOOK
+(`app/api/webhooks/iclosed/route.ts`); a `postMessage` listener would also
+fire the browser Lead with the same `event_id`, but the message it listens
+for has not been verified against a live iClosed embed. iClosed webhooks
+have no signature, so create one per trigger with the token and the trigger's
+key on the URL:
 
-**Server side.** The demo form is in `APPLICATION_FORMS`, so the Typeform
-webhook accepts it (same URL, same shared secret, all 16 hidden fields on the
-form) and relays the CAPI `Lead` with the same `event_id` and an
-`event_source_url` ending in `/demo`. Whether a demo applicant becomes a Close
-lead with Funnel = Typeform is Make's scenario; the Close → CAPI relay (§4)
-only follows leads that have it.
+```
+https://apply.quantfarmingteam.io/api/webhooks/iclosed?token=<ICLOSED_WEBHOOK_TOKEN>&event=<key>
+```
 
-**Video.** Step 1 uses its own embed ids (`NEXT_PUBLIC_VIDALYTICS_DEMO_ID` +
-`_DEMO_ACCOUNT_ID`) through the same `VideoPlayer`, reporting the same
-`vsl_play` / `vsl_watch_*`; split them in GA4 by `page_path`.
+| `event` key | iClosed trigger | CAPI |
+|---|---|---|
+| `contact_qualified` | Contact created (Qualified) | `Lead` (the passed `event_id`) + `QualifiedLead` (`<lead_id>-QualifiedLead`) |
+| `contact_disqualified` | Contact created (Disqualified) | `Lead` + `Disqualified` (`<lead_id>-Disqualified`) |
+| `call_booked` | Call booked | `Schedule` (`<lead_id>-Schedule`, the id the Close relay uses, so Meta collapses the pair) |
+| `call_cancelled` | Call cancelled | nothing |
 
-**`/demo/thank-you`.** PageView only. "Application received.", the next step
-(calendar embed or "the team will call"), and the factsheet download:
-`public/factsheet.pdf`, the complete file, unaltered, with the
-hypothetical-performance line beside the button. `/factsheet.pdf` is served
-with `X-Robots-Tag: noindex` (`next.config.ts`).
+The token is compared in constant time; unset → 401 on everything. The
+payload is read tolerantly (email, phone and the 16 keys by name, anywhere
+in the JSON) because iClosed's field layout is unverified: the route has
+only been tested with hand-made payloads. It answers 200 except 401 (token),
+400 (unparseable) and 503 (a retryable CAPI failure). It never writes to
+Close. The keys are `ICLOSED_WEBHOOK_EVENTS` in `config/tracking.ts`.
 
-**`/disclosures`.** The footer's "Full Disclosures" link. PageView only. The
-factsheet's own disclosure language (technology provider only, no custody, no
-discretion, not registered with any U.S. regulator, not an offer, hypothetical
-and back-tested results incl. the required statement, risk of loss, no
-reliance). It quotes no figure from the factsheet.
+**Video.** Step 1 uses `NEXT_PUBLIC_VIDALYTICS_ID` +
+`NEXT_PUBLIC_VIDALYTICS_ACCOUNT_ID` through `VideoPlayer`, loaded after
+hydration, 16:9, reporting `vsl_play` / `vsl_watch_*`.
 
-All three routes are `noindex, nofollow`.
+**`/confirmed`** (also at `/demo/confirmed`, a rewrite). Header band, "What
+happens next", "Before your call", the factsheet card only when
+`FACTSHEET_PUBLIC=true`, a short FAQ, the same footer. PageView +
+ViewContent (`content_name: confirmed`) and GA4 `confirmed_view` with the
+`lead_id` from the URL. No Lead. `noindex`, canonical `/confirmed`.
+`/factsheet.pdf` is served with `X-Robots-Tag: noindex` whether or not the
+card is shown: the flag hides the link, not the file.
+
+**Retired.** `/demo` → 308 `/` (query string preserved); `/demo/thank-you` →
+308 `/thank-you` (`next.config.ts`).
+
+**Legal pages.** `/terms` and `/privacy` (`components/LegalPage.tsx`) and
+`/disclosures` share the cream shell and the footer. PageView only, `noindex`.
+
+**Indexing.** `/` is the only indexable page: canonical `/`, listed alone in
+`/sitemap.xml`; `/robots.txt` allows the site and closes `/api/`.
 
 ## 7. Local check
 
@@ -418,30 +477,30 @@ All three routes are `noindex, nofollow`.
 cp .env.example .env.local   # fill ids; set NEXT_PUBLIC_TRACK_DEBUG=true
 npm run dev
 # console shows [attr] / [pixel] / [track] lines; window.__qfDebug.getAttribution()
-TYPEFORM_WEBHOOK_SECRET=<same as .env.local> npm run webhook:test          # VSL form id
+TYPEFORM_WEBHOOK_SECRET=<same as .env.local> npm run webhook:test          # application form id
 TYPEFORM_WEBHOOK_SECRET=<same as .env.local> npm run webhook:test -- --bio  # bio form id
 TYPEFORM_WEBHOOK_SECRET=<same as .env.local> npm run webhook:test -- --webinar  # webinar form id
-TYPEFORM_WEBHOOK_SECRET=<same as .env.local> npm run webhook:test -- --demo     # demo form id
 # → 200 {"ok":true,"capi":true,"form":"vsl"}  (or capi:false "missing config" with no Meta token;
 #   skipped:"unknown_form" when the matching NEXT_PUBLIC_TYPEFORM_ID* is unset)
+npm run copy:check
+# imports data/*.ts: no placeholder, no bracket, no em dash. Also runs before every build.
 npm test
-# builds, then runs tests/: the Typeform webhook (typeform-webhook.test.mjs: signature with
-# the one shared secret, the four-form gate incl. unknown / empty ids and gate-before-partial,
-# partials per form, event_id round trip and fallback, event_source_url from the forced
-# /bio, /webinar and /demo landing_path), the production server + mock Close API (close-webhook.test.mjs) and
-# the config contract (close-config.test.mjs, incl. the four APPLICATION_FORMS). The Typeform
-# file also GETs /, /bio, /thank-you, /bio/thank-you, /webinar, /webinar/thank-you,
-# /webinar/calendar.ics, /demo, /demo/thank-you, /disclosures and /factsheet.pdf from the production server and checks copy, noindex and where the
-# video frame appears; for /webinar: every section present and in order against
-# data/webinar.ts, five Save my seat buttons (incl. the sticky bar) with their microcopy, both countdowns, the risk line, no dollar figure outside the offer block, no "Meet the team", no em
-# dashes; for the thank-you page: the calendar links match startsAt; for /demo: the cream theme
-# wrapper, every section and its copy in order against data/demo.ts, the three conditional
-# blocks OFF, the inline form column and consent line, both scroll CTAs, no dollar or percent
-# sign outside the footer, no SIPC claim, no em dashes; for /demo/thank-you: the team-will-call
-# copy and the factsheet block; the PDF is served whole and noindex. The Close tests cover signature incl.
-# odd-length key, every preflight skip, the status map, event_id collapsing, match keys
-# and fbc rebuild, opportunity value and skips, the Funnel gate, UTC event_time and the
-# 7-day cutoff, every HTTP status, and that the relay never writes to Close.
+# builds (copy:check first), then runs tests/:
+#  · typeform-webhook.test.mjs: signature with the one shared secret, the three-form gate,
+#    partials, event_id round trip and fallback, forced landing_path, the QualifiedLead
+#    decision per ending ref, and the iClosed stub route (token, keys, event ids).
+#    It also GETs every page from the production server. For /: theme, canonical, every
+#    section and its copy against data/home.ts, pending blocks OFF, the inline form column,
+#    every CTA and its cta_source, the offer copy against data/offer.ts, the dollar and
+#    percent guard, no bracket and no em dash. The offer clock is unit-tested on both sides
+#    of the deadline. For /confirmed: every block, the factsheet card OFF, the /demo/confirmed
+#    alias. Plus the /demo redirects, sitemap and robots, the cream legal pages, /webinar
+#    (unchanged) and the factsheet file.
+#  · close-webhook.test.mjs: the production server + mock Close API (signature, skips, the
+#    status map, event ids, match keys, opportunity value, the Funnel gate, the 7-day cutoff,
+#    every HTTP status, and that the relay never writes to Close).
+#  · close-config.test.mjs: the config contract (forms, CTA sources, hidden fields, iClosed
+#    triggers, the Close mapping).
 CLOSE_WEBHOOK_SIGNATURE_KEY=<hex> npm run close:webhook:test -- https://apply.quantfarmingteam.io
 # smoke test against a deployment (expects skipped:stale or lead_fetch_failed: signature + routing proven)
 ```
