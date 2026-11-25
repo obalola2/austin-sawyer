@@ -6,7 +6,8 @@
 // QualifiedLead decision. The same server is also used to GET every page
 // route: / (the Education + Black Friday page), /confirmed and its
 // /demo/confirmed alias, the /demo redirects, /webinar and its calendar file,
-// the legal pages and the factsheet, and to POST the iClosed stub webhook.
+// the legal pages and the factsheet route (flag off). The iClosed webhook has
+// its own file, iclosed-webhook.test.mjs, with a mock Meta.
 //
 //   npm test          (pretest runs `next build`)
 //
@@ -42,7 +43,6 @@ const WEBINAR_ID = process.env.NEXT_PUBLIC_TYPEFORM_ID_WEBINAR || "tfWebinarTest
 assert.equal(new Set([VSL_ID, BIO_ID, WEBINAR_ID]).size, 3, "the three form ids must differ");
 // The qualified ending's ref and the iClosed token: same build-time rule.
 const QUALIFIED_REF = process.env.NEXT_PUBLIC_TYPEFORM_ENDING_QUALIFIED_REF || "ending_qualified_test";
-const ICLOSED_TOKEN = "iclosed-test-token";
 // Same rule for the origin behind event_source_url (lib/site-url.ts).
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://apply.example.test";
 const ORIGIN = SITE_URL.replace(/\/$/, "");
@@ -66,7 +66,7 @@ async function waitFor(url, ms = 30000) {
 
 let app;
 before(async () => {
-  app = startApp(PORT, { TYPEFORM_WEBHOOK_SECRET: SECRET, NEXT_PUBLIC_TYPEFORM_ID: VSL_ID, NEXT_PUBLIC_TYPEFORM_ID_BIO: BIO_ID, NEXT_PUBLIC_TYPEFORM_ID_WEBINAR: WEBINAR_ID, NEXT_PUBLIC_TYPEFORM_ENDING_QUALIFIED_REF: QUALIFIED_REF, ICLOSED_WEBHOOK_TOKEN: ICLOSED_TOKEN, FACTSHEET_PUBLIC: "" });
+  app = startApp(PORT, { TYPEFORM_WEBHOOK_SECRET: SECRET, NEXT_PUBLIC_TYPEFORM_ID: VSL_ID, NEXT_PUBLIC_TYPEFORM_ID_BIO: BIO_ID, NEXT_PUBLIC_TYPEFORM_ID_WEBINAR: WEBINAR_ID, NEXT_PUBLIC_TYPEFORM_ENDING_QUALIFIED_REF: QUALIFIED_REF, FACTSHEET_PUBLIC: "" });
   await waitFor(`http://localhost:${PORT}/api/webhooks/typeform`);
 });
 after(() => app?.kill());
@@ -512,74 +512,132 @@ describe("routes (production build)", () => {
       assert.ok(sec.includes(`<p data-offer-line="" class="d-cta-line">${esc(offer.line)}</p>`), "offer line");
       assert.ok(sec.indexOf("vsl-frame") < sec.indexOf('data-cta="step1"'), "CTA under the video");
     });
-    it("Step 2 (#apply): bar, the Apply / We reach out stepper, the four bullets, the form column, the consent line", () => {
+    it("Step 2 (#apply): bar, the two-step stepper, the four bullets, the application column, the consent line", () => {
       const sec = section("step-2");
       assert.match(sec, /^<section id="apply"/);
-      assert.match(sec, /<span class="d-steppill">STEP 2<\/span><h2[^>]*>Complete a Short Application<\/h2>/);
-      assert.match(sec, /<ol class="d-apply-progress"><li aria-current="step">Apply<\/li><li>We reach out<\/li><\/ol>/);
-      assert.doesNotMatch(html, /Book your call|Fill out the form/i);
+      assert.match(sec, /<span class="d-steppill">STEP 2<\/span><h2[^>]*>Complete a Short Application &amp; Book Your Call<\/h2>/);
+      assert.match(sec, /<ol class="d-apply-progress"><li aria-current="step">Fill out the form<\/li><li>Book your call<\/li><\/ol>/);
       has(sec, "QuantFarming · Application");
       has(sec, "On your call, we'll cover:");
-      assert.equal(HOME.step2.bullets.length, 4);
+      assert.deepEqual(HOME.step2.bullets, [
+        "Where you're starting from and what you want trading to do for you",
+        "How the Harvest Method works, and why it's different from what you've tried",
+        "How mentorship runs, in person in Arizona and live online",
+        "Whether you're a fit. We only take on traders we believe we can develop.",
+      ]);
       for (const b of HOME.step2.bullets) assert.ok(sec.includes(`<li>${esc(b)}</li>`), `bullet: ${b}`);
-      // Inline, never a popup button and never a hand-made form. The id is
-      // inlined at build, so the column is the live mount point or the notice.
-      assert.match(sec, /data-application-form="(typeform|unset)"/);
-      assert.doesNotMatch(sec, /<button|<form|<input/);
+      // The provider's embed mounts in the browser; the server prints its box
+      // (or the notice while the env value is unset). Never a hand-made form.
+      assert.match(sec, /data-application-form="(iclosed|unset)"/);
+      assert.doesNotMatch(sec, /<button|<form|<input|<select|<textarea/);
+      assert.doesNotMatch(sec, /Continue to Book Your Call|Brand new/);
       assert.match(sec, /<p data-consent=""[^>]*>By entering your information, you consent to your data being saved under our <a href="\/terms">Terms<\/a> and <a href="\/privacy">Privacy Policy<\/a>\.<\/p>/);
       assert.ok(sec.indexOf("data-application-form") < sec.indexOf("data-consent"), "consent under the form");
     });
-    it("01 · THE PROBLEM: heading and the pull line, typo fixed", () => {
+    it("01 · THE PROBLEM: heading, paragraph, the four cards, the pull line with the typo fixed", () => {
       const sec = section("problem");
       has(sec, "01 · THE PROBLEM");
       has(sec, "Trading Alone Is the Most Expensive Way to Learn.");
+      has(sec, "Most people learn the hard way. A strategy from YouTube, their own savings on the line, and nobody to tell them what went wrong. It's not a lack of effort. It's a lack of feedback and accountability.");
+      assert.deepEqual([...sec.matchAll(/<h3>([^<]*)<\/h3><p>([^<]*)<\/p>/g)].map((m) => [m[1], m[2]]), HOME.problem.cards.map((c) => [esc(c.title), esc(c.body)]));
+      assert.equal(HOME.problem.cards.length, 4);
       has(sec, "The fix isn't another course nor depositing your own money. It's a room full of the 1% who'll tell you the truth and hold you accountable.");
       assert.doesNotMatch(html, /deposting/);
     });
-    it("02 · THE ROOM: heading, the dash list, the bold close, CTA + offer line; no carousel without media", () => {
+    it("02 · THE ROOM: heading, the paragraph without the pending cadence, four list items, the bold close, CTA; no carousel without media", () => {
       const sec = section("room");
       has(sec, "02 · THE ROOM");
       assert.ok(sec.includes("Learn in the Room. <em>Or Join From Anywhere.</em></h2>"));
-      assert.ok(sec.includes("<li>In-person group sessions in Arizona</li>"));
-      assert.doesNotMatch(sec, /schedule|\{cadence\}/i);
+      assert.equal(HOME.room.cadence, null);
+      has(sec, "Our team meets in person in sunny Arizona to trade, review and teach. Can't make it? Every session runs live online too, so you're never learning alone.");
+      assert.doesNotMatch(sec, /\{cadence\}|daily \/ weekly|confirm/i);
+      assert.deepEqual([...sec.matchAll(/<li>([^<]*)<\/li>/g)].map((m) => m[1]), [
+        "In-person group sessions in Arizona",
+        "Every session streamed live, with replays",
+        "Mentors review your trades and tell you what to fix",
+        "A community of traders at every level",
+      ]);
       assert.ok(sec.includes("<strong>Alone, a mistake can take months to spot. In the room, someone points it out the same day.</strong>"));
       assert.equal(HOME.room.media.length, 0);
-      assert.doesNotMatch(html, /data-carousel/);
+      assert.doesNotMatch(html, /data-carousel|SWIPE FOR MORE/);
       assert.match(sec, /<a href="#apply" data-cta="room" class="d-btn">/);
     });
-    it("03 · THE HARVEST METHOD: dark band, heading, the inline SVG with its three labels", () => {
+    it("03 · THE HARVEST METHOD: dark band, heading, paragraph, the inline SVG, the three cards", () => {
       const sec = section("harvest");
       assert.match(sec, /^<section data-section="harvest" class="d-band/);
       has(sec, "03 · THE HARVEST METHOD");
       assert.ok(sec.includes("The Harvest Method: <em>Three Seasons From Zero to Getting Paid.</em></h2>"));
+      has(sec, "Every trader we build goes through the same three seasons. No signals. No copy-trading. You learn to read the market yourself, then get paid on how well you trade it.");
       const svg = sec.match(/<svg class="d-harvest-art"[\s\S]*?<\/svg>/)[0];
       assert.deepEqual([...svg.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]), ["PLANT", "GROW", "HARVEST"]);
       assert.match(svg, /stroke-dasharray/);
       assert.doesNotMatch(sec, /<img/);
+      const cards = [...sec.matchAll(/<span class="d-card-number">(\d\d)<\/span><h3>([^<]*)<\/h3><p>([^<]*)<\/p>/g)].map((m) => [m[1], m[2], m[3]]);
+      assert.deepEqual(cards, [
+        ["01", "Plant", "Learn the rules, the reasoning and the risk management behind every trade, taught step by step."],
+        ["02", "Grow", "Build the skill with daily reps on a practice account, with mentors reviewing every trade. Mistakes cost you nothing here."],
+        ["03", "Harvest", "Trade your plan on a funded account and earn performance payouts, with no trading capital of your own."],
+      ]);
+      assert.doesNotMatch(sec, /partner|provided/i);
     });
-    it("04 · WHAT'S INCLUDED: heading, the optional-strategies item last, CTA", () => {
+    it("04 · WHAT'S INCLUDED: heading, sub, seven items (1:1 coaching hidden until its format is confirmed), CTA", () => {
       const sec = section("included");
       has(sec, "04 · WHAT'S INCLUDED");
       has(sec, "Everything You Need to Learn It Right.");
-      const items = [...sec.matchAll(/<li>([^<]*)<\/li>/g)].map((m) => m[1]);
-      assert.equal(items.at(-1), "Optional: our 9 automated strategies, running in your own US regulated brokerage account.");
+      has(sec, "Structure, practice, and people who've done it, from your first chart to your own plan.");
+      assert.deepEqual([...sec.matchAll(/<li>([^<]*)<\/li>/g)].map((m) => m[1]), [
+        "Step-by-step curriculum, from your first chart to a full trade plan",
+        "Simulated practice account before your own capital is involved",
+        "In-person group sessions in Arizona",
+        "Every session live online, plus a full replay library",
+        "Trade reviews with mentors",
+        "Private community of traders",
+        "Optional: our 9 automated strategies, running in your own US regulated brokerage account",
+      ]);
+      assert.doesNotMatch(sec, /<li>1:1 coaching/);
       assert.match(sec, /<a href="#apply" data-cta="included" class="d-btn">/);
     });
-    it("06 · MEET YOUR MENTOR: the quote block, the heading, the signature", () => {
+    it("06 · MEET YOUR MENTOR: the quote block (grammar fixed), heading, four paragraphs, the bold one, the signature; photo only if the file exists", () => {
       const sec = section("mentor");
       has(sec, "06 · MEET YOUR MENTOR");
-      has(sec, "My dream was to trade full time and not have a boss, now I teach others do the same.");
+      has(sec, "My dream was to trade full time and not have a boss, now I teach others to do the same.");
       has(sec, "SAWYER OLIPHANT");
       assert.ok(sec.includes(`${esc("I Didn't Get the Hedge Fund Job.")} <em>God Had a Bigger Plan.</em></h2>`));
+      assert.equal(HOME.mentor.paragraphs.length, 4);
+      for (const para of HOME.mentor.paragraphs) assert.ok(sec.includes(`<p>${esc(para)}</p>`), para.slice(0, 40));
+      assert.ok(sec.includes(`<p><strong>${esc("That's why I started QuantFarming: a community and family of traders, built on faith, using the same systems and framework I still use today. Nobody here learns alone.")}</strong></p>`));
       has(sec, "Sawyer Oliphant");
       has(sec, "Founder & CEO, QuantFarming");
+      assert.equal(HOME.mentor.photo, "/sawyer.jpg");
+      const photoOnDisk = existsSync(new URL("../public/sawyer.jpg", import.meta.url));
+      assert.equal(/<img/.test(sec), photoOnDisk, "the image slot follows the file");
     });
-    it("FAQ: only answered items, the call answer, CTA with the offer line + risk line", () => {
+    it("07 · IS THIS FOR YOU?: both cards with three bullets each, the second marked for the gold heading, CTA", () => {
+      const sec = section("selective");
+      has(sec, "07 · IS THIS FOR YOU?");
+      assert.ok(sec.includes(`${esc("We're Selective.")} <em>${esc("Here's Why.")}</em></h2>`));
+      const cards = [...sec.matchAll(/<div class="d-card d-fit" data-tone="(yes|no)"><h3>([^<]*)<\/h3><ul>([\s\S]*?)<\/ul>/g)].map((m) => [m[1], m[2], [...m[3].matchAll(/<li>([^<]*)<\/li>/g)].map((x) => x[1])]);
+      assert.deepEqual(cards, [
+        ["yes", "This is for you if", HOME.selective.yes.items.map(esc)],
+        ["no", esc("This isn't for you if"), HOME.selective.no.items.map(esc)],
+      ]);
+      assert.equal(cards[0][2].length, 3);
+      assert.equal(cards[1][2].length, 3);
+      assert.match(sec, /<a href="#apply" data-cta="selective" class="d-btn">/);
+    });
+    it("FAQ: six answered items in order, the hours sentence and the guarantee item still off, CTA with the offer line + risk line", () => {
       const sec = section("faq");
       has(sec, "Questions We Get Asked");
-      const answered = HOME.faq.items.filter((i) => i.a !== null);
-      assert.deepEqual([...sec.matchAll(/<dt>([^<]*)<\/dt>/g)].map((m) => m[1]), answered.map((i) => esc(i.q)));
-      has(sec, "A one-on-one walkthrough of the curriculum and mentorship, an honest read on whether it's a fit, and pricing in writing.");
+      const pairs = [...sec.matchAll(/<dt>([^<]*)<\/dt><dd>([^<]*)<\/dd>/g)].map((m) => [m[1], m[2]]);
+      assert.deepEqual(pairs, [
+        ["Do I need trading experience?", "No. We start from the ground up. Experienced traders who want structure are welcome too."],
+        [esc("I'm not in Arizona. Can I still join?"), "Yes. Every session runs live online, with replays. The in-person room is a bonus, not a requirement."],
+        ["How much time does it take?", "Sessions are recorded, so you can learn around your schedule."],
+        ["Do I need money in an account to start?", "No. You practice on a simulated account first. When to go live, and with how much, is always your decision."],
+        ["Is this a signals group?", "No. We teach you to read the market and make your own decisions. No copying trades."],
+        ["What happens on the call?", esc("A one-on-one walkthrough of the curriculum and mentorship, an honest read on whether it's a fit, and pricing in writing.")],
+      ]);
+      assert.doesNotMatch(html, /Is there a guarantee/);
       assert.ok(sec.includes(`<p data-offer-line="" class="d-cta-line">${esc(offer.faqLine)}</p>`));
       assert.match(offer.faqLine, /Trading involves risk\.$/);
     });
@@ -592,18 +650,17 @@ describe("routes (production build)", () => {
       assert.ok(sec.includes(`<a href="#apply" data-cta="closer" class="d-btn">${esc(offer.closer.button)}<svg`));
       has(sec, "No pressure, no obligation. Trading involves risk.");
     });
-    it("PENDING copy is not rendered: null blocks, null items and empty sections stay off the page", () => {
+    it("PENDING copy is not rendered: null blocks and null items stay off the page", () => {
       // Each assertion pairs the data's state with the page, so filling a
       // null turns the block on and this test says exactly which one moved.
       const off = (cond, re, what) => (cond ? assert.doesNotMatch(html, re, what) : assert.match(html, re, what));
-      off(HOME.problem.cards.every((c) => c.body === null), /Information overload|No one checks your work|Every lesson costs money|Nobody in your corner/, "problem cards");
-      off(!HOME.harvest.cards.every((c) => c.body !== null), /<h3>Plant<\/h3>|<h3>Grow<\/h3>|<h3>Harvest<\/h3>/, "harvest cards (all three or none)");
-      off(HOME.students.cards.every((c) => c.quote === null || c.video === null), /data-section="students"|Real Students|Individual results vary/, "students section");
-      off(HOME.team.members.every((m) => m.name === null || m.photo === null), /data-section="team"|Meet the QuantFarming Team|Head Mentor|Trading Coach|Community Lead|Onboarding/, "team section");
-      off([...HOME.selective.yes.items, ...HOME.selective.no.items].every((i) => i === null), /data-section="selective"|This is for you if|data-cta="selective"/, "selective section");
+      off(HOME.students.cards.every((c) => c.quote === null || c.video === null), /data-section="students"|Real Students|Individual results vary|Jacob/, "students section");
+      off(HOME.team.members.every((m) => m.name === null || m.photo === null), /data-section="team"|Meet the QuantFarming Team|Head Mentor|Trading Coach|Community Lead|Leads the live trade reviews/, "team section");
       for (const item of HOME.faq.items.filter((i) => i.a === null)) assert.ok(!html.includes(esc(item.q)), `unanswered FAQ: ${item.q}`);
-      off(HOME.mentor.photo === null, /<section data-section="mentor"[\s\S]*?<img[\s\S]*?<\/section>/, "mentor photo");
+      assert.equal(HOME.included.items.filter((i) => i === null).length, 1, "the 1:1 coaching item");
+      assert.equal(HOME.room.captions[1], null, "the second carousel caption is cut off in the draft");
       assert.equal(OFFER.bonus, null);
+      assert.doesNotMatch(html, /Black Friday bonus|seat at the next in-person session/i);
     });
     it("no placeholder reaches the DOM: no square bracket, no em dash, in the page or its data", () => {
       const t = text(html);
@@ -617,28 +674,28 @@ describe("routes (production build)", () => {
     it("every Apply button is a link to #apply, each with its own cta_source; the sticky bar is hidden and inert", () => {
       const ctas = [...html.matchAll(/<a href="([^"]*)" data-cta="([^"]*)"/g)].map((m) => [m[1], m[2]]);
       assert.ok(ctas.every(([href]) => href === "#apply"), "every CTA scrolls to #apply");
-      const expected = ["step1", "room", "included", ...(html.includes('data-section="selective"') ? ["selective"] : []), "faq", "closer", "sticky"];
+      const expected = ["step1", "room", "included", "selective", "faq", "closer", "sticky"];
       assert.deepEqual(ctas.map(([, src]) => src), expected);
       const bar = html.match(/<div data-sticky-cta=""[\s\S]*?<\/div>/)[0];
       assert.match(bar, /data-shown="false"/);
       assert.match(bar, /\binert\b/);
       assert.match(bar, /<a href="#apply" data-cta="sticky" class="d-btn">Apply for Your Strategy Call<\/a>/);
     });
-    it("footer: wordmark, publisher, the three links, interim disclosures until the draft's three are filled, the Meta line", () => {
+    it("footer: wordmark, publisher, the three links, Education / Testimonials / Risk, the Meta line; no technology-provider wording", () => {
       const footer = html.match(FOOTER)[0];
       assert.match(footer, /class="d-wordmark"[^>]*>Quant<span>Farming<\/span>/);
       has(footer, "Published by Algo Trades LLC · Arizona");
       assert.match(footer, /<a href="\/terms">Terms<\/a><a href="\/privacy">Privacy<\/a><a href="\/disclosures">Full Disclosures<\/a>/);
-      const ready = HOME.footer.disclosures.every((d) => d.body !== null);
-      assert.match(footer, new RegExp(`data-disclosures="${ready ? "final" : "interim"}"`));
-      const labels = [...footer.matchAll(/<strong>([^<]*)\.<\/strong>/g)].map((m) => m[1]);
-      assert.deepEqual(labels, (ready ? HOME.footer.disclosures : HOME.footer.interim).map((d) => d.label));
-      const t = text(footer);
-      assert.match(t, /risk of loss|involves risk/i, "a risk disclosure is always present");
-      assert.ok(t.includes("This site is not part of Facebook or Meta."));
+      assert.deepEqual([...footer.matchAll(/<p><strong>([^<]*)\.<\/strong> ([^<]*)<\/p>/g)].map((m) => [m[1], m[2]]), [
+        ["Education", "QuantFarming provides trading education and software. Nothing on this page is personalized financial, investment, legal or tax advice. We do not take custody of client funds or exercise discretion over any account, and are not registered with any U.S. regulatory authority."],
+        ["Testimonials", "Testimonials reflect individual experiences and are not typical. Results vary with effort, experience and market conditions."],
+        ["Risk", "Trading is leveraged and carries a substantial risk of loss, and most traders lose money. Any performance referred to in QuantFarming materials is hypothetical and back-tested, not an actual trading record. Past performance, actual or simulated, does not guarantee future results."],
+      ]);
+      assert.ok(text(footer).includes("This site is not part of Facebook or Meta."));
+      assert.doesNotMatch(footer, /technology provider only/);
     });
     it("section order", () => {
-      const order = ['data-section="social"', "<h1", 'data-section="stats"', 'data-section="step-1"', 'data-section="step-2"', 'data-section="problem"', 'data-section="room"', 'data-section="harvest"', 'data-section="included"', 'data-section="mentor"', 'data-section="faq"', 'data-section="closer"', "<footer", "data-sticky-cta"];
+      const order = ['data-section="social"', "<h1", 'data-section="stats"', 'data-section="step-1"', 'data-section="step-2"', 'data-section="problem"', 'data-section="room"', 'data-section="harvest"', 'data-section="included"', 'data-section="mentor"', 'data-section="selective"', 'data-section="faq"', 'data-section="closer"', "<footer", "data-sticky-cta"];
       let at = -1;
       for (const m of order) {
         const i = html.indexOf(m);
@@ -665,7 +722,7 @@ describe("routes (production build)", () => {
       const { footer, stats, ...rest } = HOME;
       assert.doesNotMatch(JSON.stringify(rest).replace("a room full of the 1% who", ""), /[$%]/, "dollar or percent sign in data/home.ts outside stats, the pull line and footer");
       assert.deepEqual(stats.filter((s) => /[$%]/.test(s.value + s.label)).map((s) => s.label), ["PERFORMANCE PAYOUT SPLIT"]);
-      assert.ok(footer.interim.length > 0);
+      assert.equal(footer.disclosures.length, 3);
     });
   });
 
@@ -678,7 +735,7 @@ describe("routes (production build)", () => {
     it("before the deadline: every Black Friday line, with the date derived from endsAt", () => {
       const s = offerState(new Date(end - 1));
       assert.equal(s.active, true);
-      assert.equal(s.line, "Black Friday pricing ends Nov. 30th");
+      assert.equal(s.line, "Black Friday pricing ends Nov. 30th.");
       assert.equal(s.faqLine, "Black Friday pricing ends Nov. 30th. Trading involves risk.");
       assert.deepEqual(s.closer, {
         label: "BLACK FRIDAY · PRIVATE STRATEGY CALL",
@@ -690,7 +747,7 @@ describe("routes (production build)", () => {
     });
     it("the date is derived, not hardcoded: another endsAt prints another date", () => {
       const s = offerState(new Date("2026-01-01T00:00:00Z"), { ...OFFER, endsAt: "2027-05-02T09:05:00-07:00", discount: 500 });
-      assert.equal(s.line, "Black Friday pricing ends May 2nd");
+      assert.equal(s.line, "Black Friday pricing ends May 2nd.");
       assert.equal(s.closer.body, "Apply by May 2nd, 9:05 AM Arizona time to lock in $500 off enrollment.");
       assert.equal(s.closer.headingEm, "Start With the Team, for $500 Less.");
     });
@@ -707,44 +764,56 @@ describe("routes (production build)", () => {
     });
   });
 
-  describe("/confirmed (and its /demo/confirmed alias)", () => {
+  describe("/confirmed (the post-booking page, and its /demo/confirmed alias)", () => {
     let html;
     before(async () => {
-      const r = await get("/confirmed?lead_id=11111111-2222-4333-8444-555555555555");
+      const r = await get("/confirmed?lead_id=11111111-2222-4333-8444-555555555555&Invitee_email=someone%40example.com");
       assert.equal(r.status, 200);
       html = r.html.replaceAll("<!-- -->", "");
     });
-    it("header band: You're in the review queue, the one-business-day line", () => {
-      const head = html.match(/<header id="confirmed-head"[\s\S]*?<\/header>/)[0];
-      assert.ok(head.includes(`<h1 class="d-h1">${esc("You're in the review queue.")}</h1>`));
-      has(head, "A member of the QuantFarming team will reach out within one business day to set up your strategy call.");
+    it("header band: Your call is booked, the invite line; none of the review-queue copy", () => {
+      const head = html.match(/<header class="d-confirm-head"[\s\S]*?<\/header>/)[0];
+      assert.ok(head.includes(`<h1 class="d-h1">Your call is booked.</h1>`));
+      has(head, "Check your email and texts for the calendar invite. A member of the QuantFarming team will call you at that time.");
+      assert.doesNotMatch(html, /review queue|within one business day|We review your application/i);
     });
-    it("What happens next: three numbered steps, the third lists the four call bullets", () => {
-      const sec = html.match(/<section data-section="next"[\s\S]*?<\/section>/)[0];
-      assert.deepEqual([...sec.matchAll(/<h3>([^<]*)<\/h3>/g)].map((m) => m[1]), ["We review your application", "A team member texts or calls you to find a time", "Your strategy call"]);
-      for (const b of HOME.step2.bullets) assert.ok(sec.includes(`<li>${esc(b)}</li>`), `bullet: ${b}`);
+    it("the plain check-your-invite card is what the server prints (the iClosed embed is opt-in, client side)", () => {
+      const sec = html.match(/<section data-section="invite"[\s\S]*?<\/section>/)[0];
+      has(sec, "Check your invite");
+      assert.doesNotMatch(html, /call-details-widget|app\.iclosed\.io/);
     });
-    it("Before your call: phone on, watch again links to /#step1; the number line is hidden while unset", () => {
+    it("What happens on your call: the four Step 2 bullets", () => {
+      const sec = html.match(/<section data-section="call"[\s\S]*?<\/section>/)[0];
+      has(sec, "What happens on your call");
+      assert.deepEqual([...sec.matchAll(/<li>([^<]*)<\/li>/g)].map((m) => m[1]), HOME.step2.bullets.map(esc));
+    });
+    it("Before your call: phone on for an Arizona number, watch again links to /#step1, broker situation; the number line hidden while unset", () => {
       const sec = html.match(/<section data-section="before"[\s\S]*?<\/section>/)[0];
-      has(sec, "Keep your phone on.");
+      has(sec, "Keep your phone on, and pick up if an Arizona number you don't recognize calls.");
       assert.match(sec, /<a href="\/#step1">Watch it again<\/a>/);
+      has(sec, "Have your current broker and platform situation ready");
       assert.equal(CONFIRMED.before.number, null);
       assert.doesNotMatch(html, /data-save-number|Save our number/);
     });
     it("factsheet card is OFF unless FACTSHEET_PUBLIC is set; no figure from the factsheet either way", () => {
-      assert.doesNotMatch(html, /data-section="factsheet"|factsheet\.pdf/);
+      assert.doesNotMatch(html, /data-section="factsheet"|\/api\/factsheet|factsheet\.pdf/);
+      assert.equal(CONFIRMED.factsheet.href, "/api/factsheet");
       assert.doesNotMatch(text(html.replace(FOOTER, "")), /[$%]/);
     });
-    it("short FAQ: only the answered questions", () => {
+    it("FAQ: who will call, the call is free, how to reschedule", () => {
       const sec = html.match(/<section data-section="faq"[\s\S]*?<\/section>/)[0];
-      assert.deepEqual(CONFIRMED.faq.items.map((i) => i.q), ["Who will contact me?", "Is there a cost for the call?", "What if I'm not in Arizona?"]);
-      assert.deepEqual([...sec.matchAll(/<dt>([^<]*)<\/dt>/g)].map((m) => m[1]), CONFIRMED.faq.items.filter((i) => i.a !== null).map((i) => esc(i.q)));
+      assert.deepEqual([...sec.matchAll(/<dt>([^<]*)<\/dt><dd>([^<]*)<\/dd>/g)].map((m) => [m[1], m[2]]), [
+        ["Who will call me?", "A member of the QuantFarming team, at the time you booked."],
+        ["Is there a cost for the call?", esc("No. The call is free and there's no obligation.")],
+        ["What if I need to reschedule?", "Use the link in your confirmation email."],
+      ]);
     });
-    it("cream theme, the same footer as /, no form, no video, no calendar, no PII in the page, noindex", async () => {
+    it("cream theme, the same footer as /, no form, no video, the query's personal data is not echoed into the HTML, noindex", async () => {
       assert.match(html, /<div class="[^"]*\bdemo\b[^"]*">/);
       const home = (await get("/")).html.replaceAll("<!-- -->", "");
       assert.equal(html.match(FOOTER)[0], home.match(FOOTER)[0]);
       assert.doesNotMatch(html, /vsl-frame|vidalytics|data-application-form|<iframe|data-cta=/i);
+      assert.doesNotMatch(html, /someone(@|%40)example\.com/);
       assert.doesNotMatch(text(html), /[[\]]/);
       assert.doesNotMatch(html, /—/);
       assert.doesNotMatch(JSON.stringify(CONFIRMED), /—/);
@@ -754,7 +823,7 @@ describe("routes (production build)", () => {
       const r = await fetch(`http://localhost:${PORT}/demo/confirmed`, { redirect: "manual" });
       assert.equal(r.status, 200);
       const alias = (await r.text()).replaceAll("<!-- -->", "");
-      assert.ok(alias.includes(`<h1 class="d-h1">${esc("You're in the review queue.")}</h1>`));
+      assert.ok(alias.includes(`<h1 class="d-h1">Your call is booked.</h1>`));
       assert.match(alias, /<link rel="canonical" href="[^"]*\/confirmed"/);
       assert.equal(existsSync(new URL("../app/demo", import.meta.url)), false, "no app/demo directory");
     });
@@ -799,15 +868,15 @@ describe("routes (production build)", () => {
       assert.match(html, NOINDEX);
     }
   });
-  it("/factsheet.pdf: the whole file, served as a PDF, never indexed", async () => {
-    const r = await fetch(`http://localhost:${PORT}/factsheet.pdf`);
-    assert.equal(r.status, 200);
-    assert.match(r.headers.get("content-type"), /^application\/pdf/);
-    assert.match(r.headers.get("x-robots-tag"), /noindex/);
-    const served = Buffer.from(await r.arrayBuffer());
-    const onDisk = readFileSync(new URL("../public/factsheet.pdf", import.meta.url));
-    assert.equal(served.subarray(0, 5).toString(), "%PDF-");
-    assert.ok(served.equals(onDisk), "served bytes equal public/factsheet.pdf");
+  it("the factsheet has no public URL: /factsheet.pdf is gone and /api/factsheet is 404 while FACTSHEET_PUBLIC is off", async () => {
+    assert.equal(existsSync(new URL("../public/factsheet.pdf", import.meta.url)), false);
+    assert.equal(existsSync(new URL("../private/factsheet.pdf", import.meta.url)), true);
+    for (const path of ["/factsheet.pdf", "/private/factsheet.pdf", "/api/factsheet", "/api/factsheet/"]) {
+      const r = await fetch(`http://localhost:${PORT}${path}`, { redirect: "manual" });
+      assert.ok([404, 308].includes(r.status), `${path}: ${r.status}`);
+      if (r.status === 308) assert.equal((await fetch(`http://localhost:${PORT}${path}`)).status, 404, path);
+      assert.doesNotMatch(r.headers.get("content-type") ?? "", /pdf/);
+    }
   });
   it("/disclosures: provider, no custody, not registered, hypothetical; cream theme, noindex", async () => {
     const { status, html } = await get("/disclosures");
@@ -863,50 +932,6 @@ describe("QualifiedLead (ending ref)", () => {
   it("a partial that names the qualified ending is still a partial", async () => {
     const body = withEnding(QUALIFIED_REF, { mutate: (d) => { d.form_response.response_type = "partial"; } });
     assert.deepEqual((await post(body)).json, { ok: true, skipped: "partial", form: "vsl" });
-  });
-});
-
-describe("iClosed webhook (stub)", () => {
-  const url = (q) => `http://localhost:${PORT}/api/webhooks/iclosed?${new URLSearchParams(q)}`;
-  const payload = { contact: { email: "Test@Example.com", phone: "(480) 555-0100" }, customParams: { lead_id: "lead-ic-1", event_id: "ev-ic-1", fbp: "fb.1.1.2", landing_path: "/" } };
-  const send = async (q, body = payload) => {
-    const r = await fetch(url(q), { method: "POST", headers: { "content-type": "application/json" }, body: typeof body === "string" ? body : JSON.stringify(body) });
-    const t = await r.text();
-    let json = null;
-    try { json = JSON.parse(t); } catch {}
-    return { status: r.status, json };
-  };
-  it("401 without a token, with a wrong one, and with a prefix of the right one", async () => {
-    assert.equal((await send({ event: "call_booked" })).status, 401);
-    assert.equal((await send({ token: "nope", event: "call_booked" })).status, 401);
-    assert.equal((await send({ token: ICLOSED_TOKEN.slice(0, -1), event: "call_booked" })).status, 401);
-  });
-  it("400 on an authenticated but unparseable body", async () => {
-    assert.equal((await send({ token: ICLOSED_TOKEN, event: "call_booked" }, "{nope")).status, 400);
-  });
-  it("unknown event key: 200, skipped", async () => {
-    assert.deepEqual((await send({ token: ICLOSED_TOKEN, event: "something_else" })).json, { ok: true, skipped: "unknown_event" });
-    assert.deepEqual((await send({ token: ICLOSED_TOKEN, event: "constructor" })).json, { ok: true, skipped: "unknown_event" });
-  });
-  it("Contact created (Qualified) → Lead with the passed event_id, then QualifiedLead", async () => {
-    const r = await send({ token: ICLOSED_TOKEN, event: "contact_qualified" });
-    assert.equal(r.status, 200);
-    assert.deepEqual(r.json.sent.map((e) => [e.event, e.event_id]), [["Lead", "ev-ic-1"], ["QualifiedLead", "lead-ic-1-QualifiedLead"]]);
-    assert.ok(r.json.sent.every((e) => e.capi === false && e.reason === "missing config"), "Meta unconfigured: decided, not sent");
-  });
-  it("Contact created (Disqualified) → Lead, then Disqualified", async () => {
-    const r = await send({ token: ICLOSED_TOKEN, event: "contact_disqualified" });
-    assert.deepEqual(r.json.sent.map((e) => [e.event, e.event_id]), [["Lead", "ev-ic-1"], ["Disqualified", "lead-ic-1-Disqualified"]]);
-  });
-  it("Call booked → Schedule with <lead_id>-Schedule, the id the Close relay uses", async () => {
-    const r = await send({ token: ICLOSED_TOKEN, event: "call_booked" });
-    assert.deepEqual(r.json.sent.map((e) => [e.event, e.event_id]), [["Schedule", "lead-ic-1-Schedule"]]);
-  });
-  it("Call cancelled → 200, nothing sent", async () => {
-    assert.deepEqual((await send({ token: ICLOSED_TOKEN, event: "call_cancelled" })).json, { ok: true, skipped: "no_event", event: "call_cancelled" });
-  });
-  it("a payload with no lead_id and no email is skipped", async () => {
-    assert.deepEqual((await send({ token: ICLOSED_TOKEN, event: "call_booked" }, { foo: "bar" })).json, { ok: true, skipped: "no_identity", event: "call_booked" });
   });
 });
 
