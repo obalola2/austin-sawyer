@@ -1,4 +1,5 @@
-// Typeform webhook → server-side Meta CAPI Lead.
+// Typeform webhook → server-side Meta CAPI Lead, plus QualifiedLead when the
+// submission landed on the application form's qualified ending.
 //
 // This route does NOT write to Close. Typeform → Close is owned by Make.
 //
@@ -6,16 +7,25 @@
 // the HMAC check is the only thing in front of it. A missing
 // TYPEFORM_WEBHOOK_SECRET rejects every request with 401 (fail closed).
 //
-// FOUR FORMS, ONE WEBHOOK, ONE SECRET. The VSL form (NEXT_PUBLIC_TYPEFORM_ID,
-// opened from /), the bio form (NEXT_PUBLIC_TYPEFORM_ID_BIO, /bio), the
-// webinar form (NEXT_PUBLIC_TYPEFORM_ID_WEBINAR, /webinar) and the demo form
-// (NEXT_PUBLIC_TYPEFORM_ID_DEMO, inline on /demo) all deliver here, each
-// configured in Typeform with the same
-// TYPEFORM_WEBHOOK_SECRET. The delivery's form_response.form_id is matched
+// THREE FORMS, ONE WEBHOOK, ONE SECRET. The application form
+// (NEXT_PUBLIC_TYPEFORM_ID, inline on /), the bio form
+// (NEXT_PUBLIC_TYPEFORM_ID_BIO, /bio) and the webinar form
+// (NEXT_PUBLIC_TYPEFORM_ID_WEBINAR, /webinar) all deliver here, each
+// configured in Typeform with the same TYPEFORM_WEBHOOK_SECRET. The delivery's form_response.form_id is matched
 // against APPLICATION_FORMS; any other form id is 200 + skipped: the
 // signature proves it came from our Typeform account, but a form this app
 // never opened carries no hidden fields and would relay a Lead nobody saw.
 // Every Lead is logged and answered with the form it came from.
+//
+// QUALIFIED LEAD. Typeform reports the ending the respondent reached as
+// form_response.ending.ref. When it equals
+// NEXT_PUBLIC_TYPEFORM_ENDING_QUALIFIED_REF, a second CAPI event goes out
+// after the Lead: QualifiedLead (custom), event_id `<lead_id>-QualifiedLead`,
+// the same user_data as the Lead. Unset ref → never sent. There is no browser
+// twin: the id only has to be stable across Typeform's retries, and it uses
+// the same `<lead_id>-<Event>` shape as the Close relay. No client IP is sent
+// on either event: the request comes from Typeform's servers and the payload
+// carries the respondent's user agent but not their address.
 //
 // Retry posture: the submission token is recorded only AFTER a successful
 // send, and a retryable CAPI failure returns 503 so Typeform retries. Safe
@@ -26,7 +36,7 @@
 // POST handlers are never cached anyway.
 
 import { createHash, createHmac, timingSafeEqual } from "crypto";
-import { APPLICATION_FORMS, type ApplicationForm } from "@/config/tracking";
+import { APPLICATION_FORMS, EVENTS, VENDORS, type ApplicationForm } from "@/config/tracking";
 import { normalisePhone, sendCapiEvent, sha256 } from "@/lib/meta-capi";
 import { siteUrl } from "@/lib/site-url";
 
@@ -50,6 +60,8 @@ type TfPayload = {
     response_type?: string;
     staged_at?: string;
     ended?: boolean;
+    /** The ending screen the respondent reached. */
+    ending?: { id?: string; ref?: string };
   };
 };
 
@@ -187,21 +199,30 @@ export async function POST(req: Request): Promise<Response> {
     const ln = sha256(lastName);
     const ext = sha256(hidden.lead_id);
 
+    const userData = {
+      em: em ? [em] : undefined,
+      ph: ph ? [ph] : undefined,
+      fn: fn ? [fn] : undefined,
+      ln: ln ? [ln] : undefined,
+      external_id: ext ? [ext] : undefined,
+      fbp: hidden.fbp || undefined,
+      fbc: hidden.fbc || undefined,
+      // No client_ip_address: this request comes from Typeform's servers.
+      client_user_agent: fr.metadata?.user_agent,
+    };
+
+    // Decided before anything is sent, so every answer below can report it.
+    const qualifiedRef = VENDORS.typeformEndingQualifiedRef;
+    const qualified = qualifiedRef !== "" && fr.ending?.ref === qualifiedRef;
+    const qualifiedEventId = qualified
+      ? `${hidden.lead_id || (token ? `tf_${token}` : eventId)}-${EVENTS.qualifiedLead}`
+      : null;
+
     const result = await sendCapiEvent({
       event_name: "Lead",
       event_id: eventId,
       event_source_url: eventSourceUrl,
-      user_data: {
-        em: em ? [em] : undefined,
-        ph: ph ? [ph] : undefined,
-        fn: fn ? [fn] : undefined,
-        ln: ln ? [ln] : undefined,
-        external_id: ext ? [ext] : undefined,
-        fbp: hidden.fbp || undefined,
-        fbc: hidden.fbc || undefined,
-        // No client_ip_address: this request comes from Typeform's servers.
-        client_user_agent: fr.metadata?.user_agent,
-      },
+      user_data: userData,
       custom_data: {
         lead_id: hidden.lead_id,
         cta_source: hidden.cta_source,
@@ -236,13 +257,46 @@ export async function POST(req: Request): Promise<Response> {
         form,
         event_id: eventId,
         event_source_url: eventSourceUrl,
+        qualified_event_id: qualifiedEventId,
       });
     }
 
      
     console.log("[webhook] Lead relayed to CAPI", { form, event_id: eventId, lead_id: hidden.lead_id });
+
+    if (qualifiedEventId) {
+      const q = await sendCapiEvent({
+        event_name: EVENTS.qualifiedLead,
+        event_id: qualifiedEventId,
+        event_source_url: eventSourceUrl,
+        user_data: userData,
+        custom_data: { lead_id: hidden.lead_id, cta_source: hidden.cta_source, ending_ref: fr.ending?.ref },
+      });
+      if (!q.ok) {
+        console.error("[webhook] QualifiedLead relay failed", {
+          form,
+          reason: q.reason,
+          retryable: q.retryable,
+          event_id: qualifiedEventId,
+          lead_id: hidden.lead_id,
+        });
+        // The token is not remembered, so the retry resends both; Meta
+        // collapses the repeated Lead on its event_id.
+        if (q.retryable) return new Response("capi send failed, retry", { status: 503 });
+      } else {
+        console.log("[webhook] QualifiedLead relayed to CAPI", { form, event_id: qualifiedEventId, lead_id: hidden.lead_id });
+      }
+    }
+
     if (token) rememberToken(token);
-    return Response.json({ ok: true, capi: true, form, event_id: eventId, event_source_url: eventSourceUrl });
+    return Response.json({
+      ok: true,
+      capi: true,
+      form,
+      event_id: eventId,
+      event_source_url: eventSourceUrl,
+      qualified_event_id: qualifiedEventId,
+    });
   } catch (err) {
      
     console.error("[webhook] unhandled error, returning 503 for retry", err);

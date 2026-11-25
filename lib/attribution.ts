@@ -28,6 +28,9 @@ export type Attribution = {
   fbclid_at: number;
 };
 
+/** Pages whose query string is never stored as part of landing_path. */
+const PATH_ONLY_LANDINGS: ReadonlySet<string> = new Set(["/confirmed", "/demo/confirmed"]);
+
 const STORE_KEY = "qf_attr";
 const COOKIE_KEY = "qf_attr";
 const COOKIE_DAYS = 90;
@@ -127,9 +130,12 @@ function capture(search?: string): Attribution {
 
   const q = new URLSearchParams(search ?? window.location.search);
 
-  // First touch wins.
+  // First touch wins. On the booking confirmation pages the query string is
+  // iClosed's redirect and carries the invitee's name, email and phone: keep
+  // the path only, so it can never reach a tag, a cookie or a form param.
   if (!attr.landing_path) {
-    attr.landing_path = window.location.pathname + window.location.search;
+    const path = window.location.pathname;
+    attr.landing_path = PATH_ONLY_LANDINGS.has(path.replace(/\/$/, "")) ? path : path + window.location.search;
   }
   if (!attr.referrer) attr.referrer = document.referrer || "";
   if (!attr.first_seen) attr.first_seen = new Date().toISOString();

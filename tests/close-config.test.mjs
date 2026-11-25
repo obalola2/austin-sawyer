@@ -3,8 +3,15 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   APPLICATION_FORMS,
+  APPLICATION_PARAM_KEYS,
+  APPLICATION_PROVIDER,
+  META_EVENT_NAME,
+  CONFIRMED_PATH,
+  HIDDEN_FIELDS,
+  HOME_CTA_SOURCES,
+  ICLOSED_WEBHOOK_EVENTS,
   CLOSE_FIELDS,
-  CLOSE_FUNNEL_VALUE,
+  RELAY_FUNNELS,
   CLOSE_LEAD_STATUS_EVENTS,
   CLOSE_OPPORTUNITY_STATUS_EVENTS,
   CLOSE_RELAY_MAX_AGE_SECONDS,
@@ -13,16 +20,41 @@ import {
 } from "../config/tracking.ts";
 
 describe("application forms", () => {
-  it("four forms: vsl, bio, webinar, demo", () => {
-    assert.deepEqual(Object.keys(APPLICATION_FORMS), ["vsl", "bio", "webinar", "demo"]);
+  it("three forms: vsl, bio, webinar", () => {
+    assert.deepEqual(Object.keys(APPLICATION_FORMS), ["vsl", "bio", "webinar"]);
   });
-  it("demo: cta_source demo, landing_path /demo, its own thank-you, no extra submit event", () => {
-    const f = APPLICATION_FORMS.demo;
-    assert.equal(f.envKey, "NEXT_PUBLIC_TYPEFORM_ID_DEMO");
-    assert.equal(f.ctaSource, "demo");
-    assert.equal(f.landingPath, "/demo");
-    assert.equal(f.thankYouPath, "/demo/thank-you");
+  it("vsl (the inline form on /): the main env id, cta_source falls back to direct, first-touch landing_path", () => {
+    const f = APPLICATION_FORMS.vsl;
+    assert.equal(f.envKey, "NEXT_PUBLIC_TYPEFORM_ID");
+    assert.equal(f.ctaSource, "direct");
+    assert.equal(f.landingPath, null);
     assert.equal(f.submitEvent, null);
+  });
+  it("the home CTAs, the provider switch and the 16 hidden fields", () => {
+    assert.deepEqual([...HOME_CTA_SOURCES], ["step1", "room", "included", "selective", "faq", "closer", "sticky"]);
+    assert.equal(APPLICATION_PROVIDER, "iclosed");
+    assert.equal(APPLICATION_PARAM_KEYS, HIDDEN_FIELDS);
+    assert.equal(HIDDEN_FIELDS.length, 16);
+    assert.equal(CONFIRMED_PATH, "/confirmed");
+    assert.deepEqual([...HIDDEN_FIELDS].sort(), ["ad_id", "adset_id", "campaign_id", "cta_source", "event_id", "fbc", "fbclid", "fbp", "landing_path", "lead_id", "referrer", "utm_campaign", "utm_content", "utm_medium", "utm_source", "utm_term"]);
+  });
+  it("iClosed: contact stages → Lead / QualifiedLead / Disqualified, Call booked → Schedule, the rest log only", () => {
+    assert.deepEqual(ICLOSED_WEBHOOK_EVENTS.map((e) => [e.hookType, e.status, e.metaEvent]), [
+      ["Contact created", "Potential", "Lead"],
+      ["Contact created", "Qualified", "QualifiedLead"],
+      ["Contact created", "Disqualified", "Disqualified"],
+      ["Call booked", null, "Schedule"],
+      ["Call cancelled", null, null],
+      ["Call rescheduled", null, null],
+      ["Call outcome added", null, null],
+      ["Outcome added", null, null],
+    ]);
+    assert.equal(META_STANDARD_EVENTS.has("QualifiedLead"), false);
+    assert.equal(META_STANDARD_EVENTS.has("Schedule"), true);
+  });
+  it("cta_click goes to Meta as the custom event CtaClick", () => {
+    assert.deepEqual(META_EVENT_NAME, { cta_click: "CtaClick" });
+    assert.equal(META_STANDARD_EVENTS.has("CtaClick"), false);
   });
   it("webinar: cta_source webinar, landing_path /webinar, its own thank-you, WebinarRegistration on submit", () => {
     const f = APPLICATION_FORMS.webinar;
@@ -36,7 +68,6 @@ describe("application forms", () => {
   it("only the webinar form fires an extra submit event", () => {
     assert.equal(APPLICATION_FORMS.vsl.submitEvent, null);
     assert.equal(APPLICATION_FORMS.bio.submitEvent, null);
-    assert.equal(APPLICATION_FORMS.demo.submitEvent, null);
   });
 });
 
@@ -103,8 +134,8 @@ describe("Close relay config", () => {
     assert.equal(CLOSE_FIELDS.leadId, "cf_CkOuoSnFuSWK5xQTI5JB0UUgSHQkCMTGSaJ0pIOjvlG");
     assert.equal(CLOSE_FIELDS.eventId, "cf_kcmZB2PH2Pf5FUmUzfkGNbesjYGBF7ebBznINcQ63O8");
   });
-  it("the filter is Funnel = Typeform and the cutoff is 7 days", () => {
-    assert.equal(CLOSE_FUNNEL_VALUE, "Typeform");
+  it("the filter is Funnel in Typeform | iClosed and the cutoff is 7 days", () => {
+    assert.deepEqual([...RELAY_FUNNELS], ["Typeform", "iClosed"]);
     assert.equal(CLOSE_RELAY_MAX_AGE_SECONDS, 7 * 24 * 3600);
   });
 });

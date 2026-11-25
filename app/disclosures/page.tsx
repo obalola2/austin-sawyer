@@ -1,12 +1,12 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import PageViewOnly from "@/components/PageViewOnly";
-import DemoFooter from "@/components/demo/DemoFooter";
-import DemoTheme from "@/components/demo/DemoTheme";
-import DemoWordmark from "@/components/demo/DemoWordmark";
+import CreamTheme from "@/components/cream/CreamTheme";
+import CreamWordmark from "@/components/cream/CreamWordmark";
+import SiteFooter from "@/components/cream/SiteFooter";
 import { BRAND, LEGAL_ENTITY, SUPPORT_EMAIL } from "@/config/tracking";
 
-// /disclosures: the "Full Disclosures" link in the /demo footer. A plain page
+// /disclosures: the "Full Disclosures" link in the site footer. A plain page
 // on the cream theme. The wording follows the factsheet's own disclosure
 // sections (role of the provider, no custody, regulatory status, not an
 // offer, hypothetical results incl. the statement required for hypothetical
@@ -19,13 +19,15 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
+export const viewport: Viewport = { themeColor: "#F6F3EC", width: "device-width", initialScale: 1 };
+
 export default function DisclosuresPage() {
   return (
-    <DemoTheme>
+    <CreamTheme>
       <PageViewOnly />
       <main className="d-legal">
         <div className="d-wrap">
-          <DemoWordmark />
+          <CreamWordmark />
           <h1 className="d-h1">Disclosures and risk disclosure statement</h1>
           <p className="d-legal-updated">Last updated {UPDATED}</p>
 
@@ -160,11 +162,11 @@ export default function DisclosuresPage() {
           </section>
 
           <p className="d-legal-back">
-            <Link href="/demo">Back to the walkthrough page</Link>
+            <Link href="/">Back to the training</Link>
           </p>
         </div>
       </main>
-      <DemoFooter />
-    </DemoTheme>
+      <SiteFooter />
+    </CreamTheme>
   );
 }

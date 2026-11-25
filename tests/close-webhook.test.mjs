@@ -29,6 +29,7 @@ const LEADS = {
   lead_FBCLID_ONLY: TF({ [`custom.${F.fbclid}`]: "IwAR0click" }),
   lead_NO_META_IDS: TF(),
   lead_SPACED: { [`custom.${F.funnel}`]: "  typeform " },
+  lead_ICLOSED: { [`custom.${F.funnel}`]: "iClosed", [`custom.${F.leadId}`]: "99999999-2222-4333-8444-555555555555" },
   lead_DMS: { [`custom.${F.funnel}`]: "DMs" },
   lead_YOUTUBE: { [`custom.${F.funnel}`]: "YouTube" },
   lead_NOFUNNEL: {},
@@ -298,6 +299,11 @@ describe("Purchase value from the opportunity", () => {
 });
 
 describe("Funnel gate (wrong_lead_type)", () => {
+  it("an iClosed-funnel lead is relayed, with the same <lead_id>-Schedule id the iClosed webhook and /confirmed use", async () => {
+    const r = (await post(delivery({ leadId: "lead_ICLOSED", status: "Booked" }))).json;
+    assert.equal(r.capi.event, "Schedule");
+    assert.equal(r.capi.event_id, "99999999-2222-4333-8444-555555555555-Schedule");
+  });
   for (const [leadId, status] of [["lead_DMS", "Closed"], ["lead_YOUTUBE", "Deposit Paid"], ["lead_NOFUNNEL", "Booked"]]) {
     it(`skips ${leadId} on ${status}`, async () => {
       assert.deepEqual((await post(delivery({ leadId, status }))).json, { ok: true, skipped: "wrong_lead_type" });
