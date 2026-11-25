@@ -397,11 +397,22 @@ body:has(.demo) {
     height: 560px;
   }
 }
-.d-form--frame iframe {
-  display: block;
+/* iClosed: the widget sets its own height once its content has loaded, so
+   the box only guarantees a floor. The skeleton holds the same floor. */
+.d-form--iclosed {
+  height: auto;
+  min-height: 640px;
+  background: transparent;
+  overflow: visible;
+}
+.d-form--iclosed .iclosed-widget {
   width: 100%;
-  height: 100%;
-  border: 0;
+  min-height: 640px;
+}
+.d-form-skeleton {
+  height: 640px;
+  border-radius: var(--d-radius);
+  background: var(--d-panel);
 }
 .d-form--unset {
   display: grid;
@@ -1261,6 +1272,30 @@ body:has(.demo) {
 }
 .d-confirm .d-factsheet {
   margin-top: 0;
+}
+.d-invite {
+  padding: 22px 22px 24px;
+  border: 1px solid var(--d-line);
+  border-left: 3px solid var(--d-green);
+  border-radius: var(--d-radius);
+  background: var(--d-panel);
+}
+.d-invite p,
+.d-confirm-intro {
+  margin-top: 8px;
+  max-width: 36rem;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #3f453f;
+}
+.d-confirm-intro + .d-checklist {
+  margin-top: 8px;
+}
+/* iClosed's own call-details widget: its documented footprint, never wider than the column. */
+.d-call-details {
+  width: 100%;
+  max-width: 500px;
+  height: 360px;
 }
 .d-confirm .d-faq {
   margin-top: 20px;

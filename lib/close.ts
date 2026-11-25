@@ -13,7 +13,7 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import {
   CLOSE_FIELDS,
-  CLOSE_FUNNEL_VALUE,
+  RELAY_FUNNELS,
   CLOSE_LEAD_STATUS_EVENTS,
   CLOSE_OPPORTUNITY_STATUS_EVENTS,
   CLOSE_RELAY_MAX_AGE_SECONDS,
@@ -263,11 +263,12 @@ export function planRelay(args: { event: CloseWebhookEvent; lead: CloseLead; now
   // The filter FIRST. A DM or YouTube lead is not a misconfiguration, it is a
   // lead that does not qualify: info-level skip.
   const funnel = customField(lead, "funnel");
-  if ((funnel ?? "").toLowerCase() !== CLOSE_FUNNEL_VALUE.toLowerCase()) {
+  const wanted = RELAY_FUNNELS.map((f) => f.toLowerCase());
+  if (!wanted.includes((funnel ?? "").toLowerCase())) {
     return {
       kind: "skip",
       reason: "wrong_lead_type",
-      detail: { lead_id: leadId, funnel: funnel ?? null, wanted: CLOSE_FUNNEL_VALUE },
+      detail: { lead_id: leadId, funnel: funnel ?? null, wanted: RELAY_FUNNELS },
     };
   }
 

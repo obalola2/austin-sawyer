@@ -37,8 +37,10 @@ export const VENDORS = {
    * a console warning in dev) and the webhook sends no QualifiedLead.
    */
   typeformEndingQualifiedRef: process.env.NEXT_PUBLIC_TYPEFORM_ENDING_QUALIFIED_REF ?? "",
-  /** The iClosed scheduler URL. Only read while APPLICATION_PROVIDER is "iclosed". */
+  /** The iClosed event URL embedded in Step 2 on / (APPLICATION_PROVIDER "iclosed"). */
   iclosedUrl: process.env.NEXT_PUBLIC_ICLOSED_URL ?? "",
+  /** "true" → /confirmed embeds iClosed's own call-details widget instead of the plain card. */
+  iclosedConfirmationEmbed: process.env.NEXT_PUBLIC_ICLOSED_CONFIRMATION_EMBED === "true",
   vidalyticsEmbedId: process.env.NEXT_PUBLIC_VIDALYTICS_ID ?? "",
   vidalyticsAccountId: process.env.NEXT_PUBLIC_VIDALYTICS_ACCOUNT_ID ?? "",
   /** The /webinar hero video. Its own embed snippet; set BOTH or NEITHER. */
@@ -82,9 +84,11 @@ export const EVENTS = {
   /**
    * Custom, SERVER only (CAPI). Sent by the Typeform webhook when a submission
    * landed on the qualified ending, and by the iClosed webhook on "Contact
-   * created (Qualified)". event_id is `<lead_id>-QualifiedLead`.
+   * created" at stage Qualified. event_id is `<lead_id>-QualifiedLead`.
    */
   qualifiedLead: "QualifiedLead",
+  /** Standard. Browser: /confirmed, `<lead_id>-Schedule`. Server: the iClosed webhook and the Close relay, same id. */
+  schedule: "Schedule",
   /** GA4 + dataLayer only, fired once on /confirmed with the lead_id from the URL. */
   confirmedView: "confirmed_view",
 } as const;
@@ -98,6 +102,15 @@ export const META_STANDARD_EVENTS: ReadonlySet<string> = new Set([
   "Purchase",
 ]);
 
+/**
+ * Events whose Meta name differs from the name GA4 and the dataLayer get.
+ * `cta_click` is sent to the pixel as the custom event `CtaClick` (browser
+ * only, no CAPI twin): the snake_case name produced no pixel request.
+ */
+export const META_EVENT_NAME: Readonly<Record<string, string>> = {
+  cta_click: "CtaClick",
+};
+
 /** Watch marks, in order. 100 fires at ≥95% or on `ended`. */
 export const WATCH_MARKS = [25, 50, 75, 100] as const;
 export const WATCH_COMPLETE_RATIO = 0.95;
@@ -105,8 +118,10 @@ export const WATCH_COMPLETE_RATIO = 0.95;
 /* ── Typeform hidden fields ──────────────────────────────────────────────── */
 
 /**
- * Create ALL of these on the Typeform with EXACTLY these names. Typeform
- * silently drops unrecognised hidden fields. The webhook reads them back.
+ * The 16 attribution keys every application carries. Typeform: create ALL of
+ * them as hidden fields with EXACTLY these names (it silently drops
+ * unrecognised ones). iClosed: they ride on the widget URL as query params
+ * and come back in its webhooks and on the /confirmed redirect.
  */
 export const HIDDEN_FIELDS = [
   "lead_id",
@@ -128,12 +143,14 @@ export const HIDDEN_FIELDS = [
 ] as const;
 
 export type HiddenField = (typeof HIDDEN_FIELDS)[number];
+/** The same list, under the name the iClosed code uses. */
+export const APPLICATION_PARAM_KEYS = HIDDEN_FIELDS;
 
 /**
  * The CTAs on / (each one scrolls to the Step 2 form). `cta_click` carries the
- * one that was clicked; the `cta_source` hidden field carries the LAST one
- * clicked before the form mounted, or "direct" when the visitor reached the
- * form without clicking any (lib/cta-source.ts).
+ * one that was clicked; the `cta_source` application param carries the FIRST
+ * one clicked, or "direct" when the visitor reached the form without clicking
+ * any (lib/cta-source.ts).
  */
 export const HOME_CTA_SOURCES = ["step1", "room", "included", "selective", "faq", "closer", "sticky"] as const;
 export type HomeCtaSource = (typeof HOME_CTA_SOURCES)[number];
@@ -151,9 +168,11 @@ export type CtaButton = "hero" | "nav" | "mid" | "final" | "sticky";
 
 /**
  * Which application form Step 2 on / renders (components/cream/ApplicationForm.tsx).
- * "typeform" is live. "iclosed" is a working stub: see docs/TRACKING.md §6.
+ * "iclosed" is live: the iClosed scheduler widget, application and booking in
+ * one. "typeform" is the previous inline Typeform, kept working behind the
+ * switch. See docs/TRACKING.md §6.
  */
-export const APPLICATION_PROVIDER: "typeform" | "iclosed" = "typeform";
+export const APPLICATION_PROVIDER = "iclosed" as "typeform" | "iclosed";
 
 /**
  * One entry per Typeform. A page uses exactly one of these (/ embeds its form
@@ -209,29 +228,39 @@ export const APPLICATION_FORMS = {
 
 export type ApplicationForm = keyof typeof APPLICATION_FORMS;
 
-/** Where a qualified applicant lands. Only `lead_id` rides in the URL, never PII. */
+/**
+ * Where a booked applicant lands. iClosed redirects here with its own query
+ * params; the page reads what it needs and cleans the URL before any tag runs.
+ */
 export const CONFIRMED_PATH = "/confirmed";
 
-/* ── iClosed (stub, behind APPLICATION_PROVIDER) ─────────────────────────── */
+/* ── iClosed webhook → Meta ──────────────────────────────────────────────── */
 
 /**
- * iClosed webhooks carry no signature, so each one is created with
- * `?token=<ICLOSED_WEBHOOK_TOKEN>&event=<key below>` on its URL: one webhook
- * per iClosed trigger, the key names the trigger. `metaEvent: null` is
- * accepted and answered 200 with nothing sent. `alsoLead` sends the Lead with
- * the hidden-field event_id first (the fallback while the embed's browser
- * "form completed" message is unverified). Event ids: QualifiedLead,
- * Disqualified and Schedule are `<lead_id>-<EventName>`, the SAME ids the
- * Typeform webhook and the Close relay use, so Meta collapses a duplicate.
+ * What app/api/webhooks/iclosed sends for each iClosed delivery. A delivery is
+ * matched on its `hookType` and, for the contact hooks, its `status` (the
+ * contact's stage), both compared trimmed and case-insensitively. A null
+ * `status` matches any. `metaEvent: null` is accepted, logged and answered
+ * 200 with nothing sent. Anything not listed is ignored the same way.
+ *
+ * Event ids: the Lead reuses the `event_id` param the widget URL carried
+ * (fallback `<lead_id>-Lead`); the rest are `<lead_id>-<EventName>`, the same
+ * shape the Close relay and /confirmed use, so Meta collapses a Schedule or a
+ * Disqualified that two systems report.
+ *
+ * iClosed sends "Contact created" at Potential twice per lead (once when the
+ * email is captured, once for the phone): the shared event_id makes it one Lead.
  */
-export const ICLOSED_WEBHOOK_EVENTS = {
-  contact_qualified: { trigger: "Contact created (Qualified)", metaEvent: "QualifiedLead", alsoLead: true },
-  contact_disqualified: { trigger: "Contact created (Disqualified)", metaEvent: "Disqualified", alsoLead: true },
-  call_booked: { trigger: "Call booked", metaEvent: "Schedule", alsoLead: false },
-  call_cancelled: { trigger: "Call cancelled", metaEvent: null, alsoLead: false },
-} as const satisfies Record<string, { trigger: string; metaEvent: string | null; alsoLead: boolean }>;
-
-export type IclosedWebhookEvent = keyof typeof ICLOSED_WEBHOOK_EVENTS;
+export const ICLOSED_WEBHOOK_EVENTS = [
+  { hookType: "Contact created", status: "Potential", metaEvent: "Lead" },
+  { hookType: "Contact created", status: "Qualified", metaEvent: "QualifiedLead" },
+  { hookType: "Contact created", status: "Disqualified", metaEvent: "Disqualified" },
+  { hookType: "Call booked", status: null, metaEvent: "Schedule" },
+  { hookType: "Call cancelled", status: null, metaEvent: null },
+  { hookType: "Call rescheduled", status: null, metaEvent: null },
+  { hookType: "Call outcome added", status: null, metaEvent: null },
+  { hookType: "Outcome added", status: null, metaEvent: null },
+] as const satisfies readonly { hookType: string; status: string | null; metaEvent: string | null }[];
 
 /* ── Close CRM: what the Close → Meta relay keys on ─────────────────────── */
 
@@ -263,7 +292,7 @@ export const CLOSE_WEBHOOK_EVENTS = [
  * id; a recreated one gets a new id and reads as absent.
  */
 export const CLOSE_FIELDS = {
-  /** "Funnel" (choices: DMs | Typeform | YouTube). THE filter, see CLOSE_FUNNEL_VALUE. */
+  /** "Funnel" (choices: DMs | Typeform | iClosed | YouTube). THE filter, see RELAY_FUNNELS. */
   funnel: "cf_Ty6gjCnmBnHkfsdyKx1CXGNJUbpjPrh6WJmP6jtDKzN",
   /** Meta click identity, written by Make from the Typeform hidden fields. */
   fbc: "cf_lx4Pi6rYoLqnrg9hmcQ6q4JLZPfdP9ijR4yqpo0WrkZ",
@@ -285,11 +314,13 @@ export const CLOSE_FIELDS = {
 } as const;
 
 /**
- * THE FILTER, one condition: only leads whose Funnel is this value are relayed,
- * compared trimmed and case-insensitively. A DM or YouTube lead never saw the
- * pixel. Anything else skips with reason wrong_lead_type.
+ * THE FILTER, one condition: only leads whose Funnel is one of these values
+ * are relayed, compared trimmed and case-insensitively. Both are funnels that
+ * start on this site, so the visitor saw the pixel; a DM or YouTube lead never
+ * did. Anything else skips with reason wrong_lead_type. "iClosed" has to
+ * exist as a Funnel choice in Close, and Make has to set it.
  */
-export const CLOSE_FUNNEL_VALUE = "Typeform";
+export const RELAY_FUNNELS = ["Typeform", "iClosed"] as const;
 
 /**
  * A status change older than this is NOT relayed (skip: stale). Meta rejects
@@ -323,7 +354,7 @@ export type CloseStatusEvent = {
 /**
  * LEAD status label → Meta event. Matched on the label Close puts in
  * new_status_label, exactly as spelled in the CRM. Unmapped labels skip.
- * Every relayed event is also gated on Funnel === CLOSE_FUNNEL_VALUE.
+ * Every relayed event is also gated on Funnel being one of RELAY_FUNNELS.
  */
 export const CLOSE_LEAD_STATUS_EVENTS: Readonly<Record<string, CloseStatusEvent>> = {
   Booked: {

@@ -4,8 +4,8 @@
 // page's content element is 50% visible. On / that element is the VSL frame in
 // Step 1 (`content_name: vsl`); /bio has no video, so it observes its CTA
 // block (`content_name: bio`); /webinar observes its hero video frame
-// (`content_name: webinar`); /confirmed observes its header band
-// (`content_name: confirmed`). Play/watch marks come from VideoPlayer;
+// (`content_name: webinar`). /confirmed runs its own sequence
+// (components/cream/ConfirmedTracking.tsx). Play/watch marks come from VideoPlayer;
 // cta_click from ApplyCta (/) and ApplyButton (/bio, /webinar); Lead from the
 // Typeform onSubmit (lib/typeform.ts).
 //
@@ -20,13 +20,11 @@ import { once } from "@/lib/track";
 
 export const VSL_FRAME_ID = "vsl-frame";
 export const BIO_CTA_ID = "bio-cta";
-export const CONFIRMED_HEAD_ID = "confirmed-head";
 
 export const VIEW_CONTENT = {
   vsl: { targetId: VSL_FRAME_ID, content_name: "vsl", content_type: "video" },
   bio: { targetId: BIO_CTA_ID, content_name: "bio", content_type: "page" },
   webinar: { targetId: VSL_FRAME_ID, content_name: "webinar", content_type: "video" },
-  confirmed: { targetId: CONFIRMED_HEAD_ID, content_name: "confirmed", content_type: "page" },
 } as const;
 
 export default function Analytics({ content = "vsl" }: { content?: keyof typeof VIEW_CONTENT }) {

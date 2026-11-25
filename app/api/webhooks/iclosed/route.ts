@@ -1,43 +1,45 @@
-// iClosed webhook → server-side Meta CAPI. STUB, behind APPLICATION_PROVIDER =
-// "iclosed" (config/tracking.ts): it works end to end, but it has only been
-// exercised with hand-made payloads, never a real iClosed delivery.
+// iClosed webhook → server-side Meta CAPI.
 //
-// This route does NOT write to Close.
+// This route does NOT write to Close. iClosed → Close is Make's scenario.
 //
 // AUTH. iClosed webhooks carry no signing secret, so the URL carries a token:
-//   /api/webhooks/iclosed?token=<ICLOSED_WEBHOOK_TOKEN>&event=<key>
+//   /api/webhooks/iclosed?token=<ICLOSED_WEBHOOK_TOKEN>
 // compared in constant time BEFORE anything else runs. ICLOSED_WEBHOOK_TOKEN
 // unset → every request is rejected 401 (fail closed).
 //
-// WHICH TRIGGER. iClosed sends one webhook per trigger and its payload shape
-// is not relied on to say which, so the URL names it: `event` is a key of
-// ICLOSED_WEBHOOK_EVENTS. Create four webhooks in iClosed, one per key:
-//   contact_qualified      Contact created (Qualified)     → Lead + QualifiedLead
-//   contact_disqualified   Contact created (Disqualified)  → Lead + Disqualified
-//   call_booked            Call booked                     → Schedule
-//   call_cancelled         Call cancelled                  → nothing
+// WHAT IS SENT is ICLOSED_WEBHOOK_EVENTS in config/tracking.ts, matched on the
+// delivery's `hookType` and (for contacts) `status`:
+//   Contact created · Potential     → Lead           event_id param, else <lead_id>-Lead
+//   Contact created · Qualified     → QualifiedLead  <lead_id>-QualifiedLead
+//   Contact created · Disqualified  → Disqualified   <lead_id>-Disqualified
+//   Call booked                     → Schedule       <lead_id>-Schedule
+//   Call cancelled / rescheduled / outcome added, and anything else → logged, 200
+// "Contact by status" is the same event filtered by stage in iClosed, so it is
+// read as "Contact created".
 //
-// EVENT IDS. The Lead reuses the `event_id` the embed was given as a URL
-// param (so it merges with a browser Lead if one fired); the others are
-// `<lead_id>-<EventName>`, the same ids the Typeform webhook (QualifiedLead)
-// and the Close relay (Schedule, Disqualified) use, so Meta collapses a
-// duplicate when two systems report the same step.
+// THE PAYLOAD. Field names follow iClosed's webhook article (hookType, status,
+// email, phoneNumber, ipAddress, text_reminder_number). It does not document
+// the envelope, so values are looked up by name wherever they sit, shallowest
+// first. The params our widget URL carried come back in two shapes and both
+// are read into one object: as named keys (`lead_id: "…"`) and as numbered
+// pairs (`utmKey_3: "lead_id"`, `utmValue_3: "…"`). A named key wins.
 //
-// THE PAYLOAD is read tolerantly: email, phone and the 16 attribution keys are
-// looked up by name anywhere in the JSON, because iClosed's field layout has
-// not been verified. A delivery with no lead_id and no email is answered 200
-// and skipped: there is nothing to key an event on.
+// ONCE. iClosed fires Contact created at Potential twice per lead (email,
+// then phone) and may redeliver; every send is keyed on (event name,
+// event_id) and a pair that already went out is answered 200 without a second
+// send. The ledger is per server instance; across instances Meta collapses
+// the repeat on the same event_id.
 //
-// HTTP: 401 bad token · 400 unparseable body · 503 only when a CAPI send
-// failed in a retryable way · 200 for everything else, including skips.
+// HTTP: 401 bad token · 400 unparseable body · 503 only when the CAPI send
+// failed in a retryable way (network, 429, 5xx) · 200 for everything else.
 
 import { timingSafeEqual } from "crypto";
 import {
   CLOSE_SCHEDULE_CONTENT_NAME,
   EVENTS,
+  HIDDEN_FIELDS,
   ICLOSED_WEBHOOK_EVENTS,
   OFFER_CONTENT,
-  type IclosedWebhookEvent,
 } from "@/config/tracking";
 import { normalisePhone, sendCapiEvent, sha256, type CapiEvent } from "@/lib/meta-capi";
 import { siteUrl } from "@/lib/site-url";
@@ -48,18 +50,43 @@ function tokenMatches(given: string, expected: string): boolean {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-/** Every string value in the payload, by lower-cased key. The first one found wins. */
-function flatten(value: unknown, out: Map<string, string> = new Map(), depth = 0): Map<string, string> {
-  if (depth > 8 || value === null || typeof value !== "object") return out;
-  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-    if (typeof v === "string" || typeof v === "number") {
-      const key = k.toLowerCase();
-      if (!out.has(key) && String(v) !== "") out.set(key, String(v));
-    } else {
-      flatten(v, out, depth + 1);
+const norm = (v: string | undefined | null) => (v ?? "").trim().toLowerCase();
+
+/**
+ * Every string / number value in the payload by lower-cased key, breadth
+ * first, so a top-level `status` wins over one nested in a sub-object.
+ */
+function flatten(root: unknown): Map<string, string> {
+  const out = new Map<string, string>();
+  let level: unknown[] = [root];
+  for (let depth = 0; depth < 8 && level.length > 0; depth++) {
+    const next: unknown[] = [];
+    for (const node of level) {
+      if (node === null || typeof node !== "object") continue;
+      for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
+        if (typeof v === "string" || typeof v === "number") {
+          const key = k.toLowerCase();
+          if (!out.has(key) && String(v) !== "") out.set(key, String(v));
+        } else if (v && typeof v === "object") {
+          next.push(v);
+        }
+      }
     }
+    level = next;
   }
   return out;
+}
+
+/** Folds utmKey_# / utmValue_# pairs into named keys. A named key already present wins. */
+function withNumberedParams(fields: Map<string, string>): Map<string, string> {
+  for (const [k, name] of [...fields]) {
+    const m = /^utmkey_(\d+)$/.exec(k);
+    if (!m) continue;
+    const value = fields.get(`utmvalue_${m[1]}`);
+    const key = name.trim().toLowerCase();
+    if (value && key && !fields.has(key)) fields.set(key, value);
+  }
+  return fields;
 }
 
 const first = (fields: Map<string, string>, ...keys: string[]): string | undefined => {
@@ -69,6 +96,17 @@ const first = (fields: Map<string, string>, ...keys: string[]): string | undefin
   }
   return undefined;
 };
+
+/** (event name, event_id) pairs already sent by this instance. */
+const sentEvents = new Set<string>();
+const SENT_LIMIT = 5000;
+function rememberSent(key: string): void {
+  if (sentEvents.size >= SENT_LIMIT) {
+    const oldest = sentEvents.values().next().value;
+    if (oldest !== undefined) sentEvents.delete(oldest);
+  }
+  sentEvents.add(key);
+}
 
 export async function POST(req: Request): Promise<Response> {
   const url = new URL(req.url);
@@ -80,13 +118,6 @@ export async function POST(req: Request): Promise<Response> {
     return new Response("bad token", { status: 401 });
   }
 
-  const key = url.searchParams.get("event") ?? "";
-  if (!Object.hasOwn(ICLOSED_WEBHOOK_EVENTS, key)) {
-    console.warn("[iclosed] unknown event key, skipped", { event: key });
-    return Response.json({ ok: true, skipped: "unknown_event" });
-  }
-  const spec = ICLOSED_WEBHOOK_EVENTS[key as IclosedWebhookEvent];
-
   let body: unknown;
   try {
     body = JSON.parse(await req.text());
@@ -94,102 +125,87 @@ export async function POST(req: Request): Promise<Response> {
     return new Response("bad payload", { status: 400 });
   }
 
-  if (!spec.metaEvent) {
-    console.log("[iclosed] no event for this trigger", { event: key });
-    return Response.json({ ok: true, skipped: "no_event", event: key });
-  }
-
   try {
-    const f = flatten(body);
+    const f = withNumberedParams(flatten(body));
+    const rawHook = first(f, "hooktype", "hook_type", "event", "trigger") ?? "";
+    const hookType = norm(rawHook) === "contact by status" ? "contact created" : norm(rawHook);
+    const status = norm(first(f, "status"));
+
+    const rule = ICLOSED_WEBHOOK_EVENTS.find(
+      (r) => norm(r.hookType) === hookType && (r.status === null || norm(r.status) === status)
+    );
+    if (!rule || !rule.metaEvent) {
+      console.log("[iclosed] nothing to send for this delivery", { hookType: rawHook, status: status || null });
+      return Response.json({ ok: true, skipped: rule ? "log_only" : "unmapped", hookType: rawHook, status: status || null });
+    }
+
     const leadId = first(f, "lead_id");
-    const email = first(f, "email", "contact_email", "invitee_email");
-    const phone = normalisePhone(first(f, "phone", "phone_number", "phonenumber", "contact_phone"));
+    const email = first(f, "email", "invitee_email");
+    const phone = normalisePhone(first(f, "phonenumber", "phone_number", "phone", "text_reminder_number"));
     if (!leadId && !email) {
-      console.warn("[iclosed] no lead_id and no email in the payload, skipped", { event: key });
-      return Response.json({ ok: true, skipped: "no_identity", event: key });
+      console.warn("[iclosed] no lead_id and no email in the payload, skipped", { hookType: rawHook });
+      return Response.json({ ok: true, skipped: "no_identity", hookType: rawHook });
     }
 
     const em = sha256(email);
     const ph = sha256(phone);
     const ext = sha256(leadId);
-    const userData: CapiEvent["user_data"] = {
-      em: em ? [em] : undefined,
-      ph: ph ? [ph] : undefined,
-      external_id: ext ? [ext] : undefined,
-      fbp: first(f, "fbp"),
-      fbc: first(f, "fbc"),
-    };
-    // The same fallback shape the Close relay uses when a lead has no lead_id.
+    // No lead_id means the widget params did not come back: key on the email
+    // so repeats still collapse, and say so, because this id cannot match the
+    // browser's or the Close relay's.
     const idBase = leadId ?? `iclosed_${em}`;
-    const landing = first(f, "landing_path");
-    const eventSourceUrl = `${siteUrl().replace(/\/$/, "")}${landing?.startsWith("/") ? landing : "/"}`;
-    const attribution = {
-      lead_id: leadId,
-      cta_source: first(f, "cta_source"),
-      utm_source: first(f, "utm_source"),
-      utm_medium: first(f, "utm_medium"),
-      utm_campaign: first(f, "utm_campaign"),
-      utm_content: first(f, "utm_content"),
-      utm_term: first(f, "utm_term"),
-      campaign_id: first(f, "campaign_id"),
-      adset_id: first(f, "adset_id"),
-      ad_id: first(f, "ad_id"),
+    if (!leadId) console.warn("[iclosed] lead_id missing from the payload, event_id falls back to the email hash", { hookType: rawHook });
+
+    const metaEvent: string = rule.metaEvent;
+    const eventId =
+      metaEvent === EVENTS.lead ? first(f, "event_id") ?? `${idBase}-${EVENTS.lead}` : `${idBase}-${metaEvent}`;
+    const ledgerKey = `${metaEvent}:${eventId}`;
+    if (sentEvents.has(ledgerKey)) {
+      return Response.json({ ok: true, skipped: "duplicate", event: metaEvent, event_id: eventId });
+    }
+
+    const attribution: Record<string, string | undefined> = {};
+    for (const k of HIDDEN_FIELDS) {
+      if (k !== "fbc" && k !== "fbp" && k !== "event_id") attribution[k] = first(f, k);
+    }
+    const landing = attribution.landing_path;
+    // Schedule and Disqualified did not happen on a page: same shape as the Close relay.
+    const onSite = metaEvent === EVENTS.lead || metaEvent === EVENTS.qualifiedLead;
+
+    const event: CapiEvent = {
+      event_name: metaEvent,
+      event_id: eventId,
+      ...(onSite
+        ? { event_source_url: `${siteUrl().replace(/\/$/, "")}${landing?.startsWith("/") ? landing : "/"}` }
+        : { action_source: "system_generated" as const }),
+      user_data: {
+        em: em ? [em] : undefined,
+        ph: ph ? [ph] : undefined,
+        external_id: ext ? [ext] : undefined,
+        fbc: first(f, "fbc", "_fbc"),
+        fbp: first(f, "fbp", "_fbp"),
+        // The visitor's own address and browser, when iClosed reports them.
+        client_ip_address: first(f, "ipaddress", "ip_address"),
+        client_user_agent: first(f, "useragent", "user_agent"),
+      },
+      custom_data:
+        metaEvent === EVENTS.schedule
+          ? { ...attribution, content_name: CLOSE_SCHEDULE_CONTENT_NAME }
+          : metaEvent === "Disqualified"
+            ? { ...attribution, ...OFFER_CONTENT, content_type: "dq" }
+            : attribution,
     };
 
-    const events: CapiEvent[] = [];
-    if (spec.alsoLead) {
-      events.push({
-        event_name: EVENTS.lead,
-        event_id: first(f, "event_id") ?? `${idBase}-${EVENTS.lead}`,
-        event_source_url: eventSourceUrl,
-        user_data: userData,
-        custom_data: attribution,
-      });
-    }
-    if (spec.metaEvent === "Schedule") {
-      // A booking is not a page event: same shape as the Close relay's Schedule.
-      events.push({
-        event_name: "Schedule",
-        event_id: `${idBase}-Schedule`,
-        action_source: "system_generated",
-        user_data: userData,
-        custom_data: { ...attribution, content_name: CLOSE_SCHEDULE_CONTENT_NAME },
-      });
-    } else if (spec.metaEvent === "Disqualified") {
-      events.push({
-        event_name: "Disqualified",
-        event_id: `${idBase}-Disqualified`,
-        action_source: "system_generated",
-        user_data: userData,
-        custom_data: { ...attribution, ...OFFER_CONTENT, content_type: "dq" },
-      });
-    } else {
-      events.push({
-        event_name: EVENTS.qualifiedLead,
-        event_id: `${idBase}-${EVENTS.qualifiedLead}`,
-        event_source_url: eventSourceUrl,
-        user_data: userData,
-        custom_data: attribution,
-      });
+    const result = await sendCapiEvent(event);
+    if (!result.ok) {
+      console.error("[iclosed] CAPI relay failed", { event: metaEvent, event_id: eventId, reason: result.reason, retryable: result.retryable });
+      if (result.retryable) return new Response("capi send failed, retry", { status: 503 });
+      return Response.json({ ok: false, capi: false, reason: result.reason, event: metaEvent, event_id: eventId });
     }
 
-    const sent: { event: string; event_id: string; capi: boolean; reason?: string }[] = [];
-    for (const event of events) {
-      const result = await sendCapiEvent(event);
-      if (!result.ok && result.retryable) {
-        console.error("[iclosed] CAPI relay failed, retryable", { event: event.event_name, event_id: event.event_id });
-        return new Response("capi send failed, retry", { status: 503 });
-      }
-      sent.push({
-        event: event.event_name,
-        event_id: event.event_id,
-        capi: result.ok,
-        ...(result.ok ? {} : { reason: result.reason }),
-      });
-    }
-
-    console.log("[iclosed] handled", { event: key, lead_id: leadId, sent });
-    return Response.json({ ok: true, event: key, sent });
+    rememberSent(ledgerKey);
+    console.log("[iclosed] relayed to CAPI", { event: metaEvent, event_id: eventId, lead_id: leadId });
+    return Response.json({ ok: true, capi: true, event: metaEvent, event_id: eventId });
   } catch (err) {
     console.error("[iclosed] unhandled error, returning 503 for retry", err);
     return new Response("unhandled error", { status: 503 });

@@ -47,6 +47,8 @@ export type CapiEvent = {
     fbp?: string;
     fbc?: string;
     client_user_agent?: string;
+    /** Only when the source system reports the visitor's own address. */
+    client_ip_address?: string;
   };
   custom_data?: Record<string, unknown>;
 };
@@ -87,8 +89,10 @@ export async function sendCapiEvent(event: CapiEvent): Promise<CapiResult> {
   if (testCode) body.test_event_code = testCode;
 
   try {
+    // META_GRAPH_API_URL exists for the tests, which point it at a local mock.
+    const graph = (process.env.META_GRAPH_API_URL || "https://graph.facebook.com").replace(/\/$/, "");
     const res = await fetch(
-      `https://graph.facebook.com/${GRAPH_VERSION}/${pixelId}/events?access_token=${encodeURIComponent(token)}`,
+      `${graph}/${GRAPH_VERSION}/${pixelId}/events?access_token=${encodeURIComponent(token)}`,
       { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
     );
     if (!res.ok) {

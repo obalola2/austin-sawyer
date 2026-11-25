@@ -26,8 +26,8 @@
 //     qualified ending's button calls onEndingButtonClick, which hands the
 //     ending `ref` to the caller (components/cream/TypeformApplication.tsx →
 //     /confirmed?lead_id=…).
-//   · cta_source is the last CTA clicked on the page, not a forced constant
-//     (lib/cta-source.ts).
+//   · cta_source is the first CTA clicked on the page, not a forced constant
+//     (lib/cta-source.ts, lib/application-params.ts).
 //
 // POPUPS: after the Lead is dispatched, onSubmit closes the popup and sends
 // the top window to the form's thankYouPath (/bio/thank-you for the bio form,
@@ -44,13 +44,9 @@ import {
   APPLICATION_FORMS,
   DEBUG,
   EVENTS,
-  HIDDEN_FIELDS,
   type ApplicationForm,
-  type CtaSource,
-  type HiddenField,
 } from "@/config/tracking";
-import { getAttribution } from "./attribution";
-import { lastCta } from "./cta-source";
+import { applicationEventId, buildHiddenFields, ctaSourceFor } from "./application-params";
 import { googleAdsLeadConversion } from "./pixels";
 import { eventId, once } from "./track";
 
@@ -84,50 +80,6 @@ function goToConfirmation(close: (() => void) | null, thankYouPath: string): voi
 
 /** One popup + one event_id per form, built on first click and reused. */
 const popups: Partial<Record<ApplicationForm, { popup: Popup; eventId: string }>> = {};
-/**
- * One event_id per INLINE form per page load. Module scope, so a remount
- * (StrictMode, or the widget being rebuilt) reuses the id and never mints a
- * second one.
- */
-const inlineEventIds: Partial<Record<ApplicationForm, string>> = {};
-
-/** / reports the last CTA clicked (else the form's fallback); popups are forced. */
-function ctaSourceFor(form: ApplicationForm): CtaSource {
-  const spec = APPLICATION_FORMS[form];
-  return form === "vsl" ? lastCta() ?? spec.ctaSource : spec.ctaSource;
-}
-
-/** The one event_id an INLINE embed uses for this page load (minted on first call). */
-export function applicationEventId(form: ApplicationForm): string {
-  return (inlineEventIds[form] ??= eventId());
-}
-
-export function buildHiddenFields(form: ApplicationForm, evId: string): Record<HiddenField, string> {
-  const spec = APPLICATION_FORMS[form];
-  const attr = getAttribution();
-  const hidden: Record<HiddenField, string> = {
-    lead_id: attr.lead_id,
-    event_id: evId,
-    cta_source: ctaSourceFor(form),
-    utm_source: attr.utm_source,
-    utm_medium: attr.utm_medium,
-    utm_campaign: attr.utm_campaign,
-    utm_content: attr.utm_content,
-    utm_term: attr.utm_term,
-    fbclid: attr.fbclid,
-    campaign_id: attr.campaign_id,
-    adset_id: attr.adset_id,
-    ad_id: attr.ad_id,
-    fbc: attr.fbc,
-    fbp: attr.fbp,
-    landing_path: spec.landingPath ?? attr.landing_path,
-    referrer: attr.referrer,
-  };
-  // Compile-time: the record above must cover every declared field.
-  for (const k of HIDDEN_FIELDS) if (!(k in hidden)) hidden[k] = "";
-  return hidden;
-}
-
 /**
  * The submit path shared by the popup and the inline widget. Browser half of
  * the deduplicated Lead, SAME id as the hidden field the webhook will send to
