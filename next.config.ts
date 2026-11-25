@@ -16,14 +16,10 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [{ source: "/demo/confirmed", destination: "/confirmed" }];
   },
-  // The factsheet (offered on /confirmed when FACTSHEET_PUBLIC is on) is never indexed.
-  async headers() {
-    return [
-      {
-        source: "/factsheet.pdf",
-        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
-      },
-    ];
+  // The factsheet is served by app/api/factsheet (only while FACTSHEET_PUBLIC
+  // is on) from /private, which is not traced into a function by default.
+  outputFileTracingIncludes: {
+    "/api/factsheet": ["./private/factsheet.pdf"],
   },
   turbopack: {
     rules: {
