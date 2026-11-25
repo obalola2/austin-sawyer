@@ -1,23 +1,29 @@
 # Tracking: Sawyer / QuantFarming VSL
 
-Three landing pages, three forms, one spine. `/` is the Education + Black
-Friday page on the cream theme: the VSL in Step 1 and the application
-Typeform embedded INLINE in Step 2 (`NEXT_PUBLIC_TYPEFORM_ID`, see §6);
-`/bio` is the Instagram-bio page (no video) and opens a SEPARATE Typeform in a
-popup (`NEXT_PUBLIC_TYPEFORM_ID_BIO`, `cta_source: ig_bio`,
-`landing_path: /bio`); `/webinar` is the live-training registration page and
-opens a THIRD Typeform (`NEXT_PUBLIC_TYPEFORM_ID_WEBINAR`,
-`cta_source: webinar`, `landing_path: /webinar`, see §5). `/demo` is retired:
-it 308-redirects to `/` with its query string, and `/demo/thank-you` to
-`/thank-you`.
-All forms are declared in `APPLICATION_FORMS` (`config/tracking.ts`). Same
-spine as julia-lp / raph-lp:
-attribution captured at module scope → `track()` fans out to Meta pixel + GA4 +
-dataLayer with a shared `event_id` → the Typeform carries attribution as
-hidden fields → browser **Lead** fires from the form's `onSubmit` → signed webhook
-relays the server-side **Lead** via CAPI with the same `event_id` → Meta dedupes
-browser + server on `(event_name, event_id)`. Typeform → Close is owned by
-**Make**; a Close webhook relays lead status changes back to CAPI (§4).
+Three landing pages, one spine. `/` is the Education + Black Friday page on
+the cream theme: the VSL in Step 1 and the **iClosed** scheduler widget
+(application + booking) embedded in Step 2 (`NEXT_PUBLIC_ICLOSED_URL`, see
+§6); `/bio` is the Instagram-bio page (no video) and opens a Typeform popup
+(`NEXT_PUBLIC_TYPEFORM_ID_BIO`, `cta_source: ig_bio`, `landing_path: /bio`);
+`/webinar` is the live-training registration page and opens another Typeform
+(`NEXT_PUBLIC_TYPEFORM_ID_WEBINAR`, `cta_source: webinar`,
+`landing_path: /webinar`, see §5). `/demo` is retired: it 308-redirects to `/`
+with its query string, and `/demo/thank-you` to `/thank-you`.
+
+Attribution is captured at module scope → `track()` fans out to Meta pixel +
+GA4 + dataLayer with a shared `event_id` → the application carries the 16
+attribution params (iClosed: on the widget URL; Typeform: hidden fields) →
+a webhook relays the server-side events via CAPI, deduped by Meta on
+`(event_name, event_id)`:
+
+- **`/` (iClosed):** there is NO browser Lead, the widget tells the page
+  nothing. iClosed's webhook sends `Lead`, `QualifiedLead` / `Disqualified`
+  and `Schedule`; `/confirmed` fires the browser `Schedule` with the same id.
+- **`/bio`, `/webinar` (Typeform):** browser `Lead` from the popup's
+  `onSubmit`, server `Lead` from the signed Typeform webhook, same `event_id`.
+
+Application → Close is owned by **Make** for both providers; a Close webhook
+relays lead status changes back to CAPI (§4).
 
 Config lives in `config/tracking.ts`. Nothing else reads env for tracking
 (the server-only tokens are read where they are used, and `FACTSHEET_PUBLIC`
@@ -31,19 +37,21 @@ in `app/confirmed/page.tsx`).
 | `META_CAPI_TOKEN` | Events Manager → Settings → Conversions API | **server only** |
 | `META_TEST_EVENT_CODE` | Events Manager → Test Events | server, temporary |
 | `NEXT_PUBLIC_GA4_ID` | GA4 Admin → Data Streams (G-…) | public |
-| `NEXT_PUBLIC_TYPEFORM_ID` | form.typeform.com/to/**id**, the application form embedded inline on `/`; unset → "Applications open soon." in the form column | public + server (webhook gate) |
-| `NEXT_PUBLIC_TYPEFORM_ENDING_QUALIFIED_REF` | the `ref` of that form's QUALIFIED ending (Typeform → the ending → its block reference); unset → every ending button goes to `/confirmed` and no `QualifiedLead` is sent | public + server (webhook) |
+| `NEXT_PUBLIC_ICLOSED_URL` | the iClosed event URL embedded in Step 2 on `/`; unset → "Applications open soon." in the form column | public |
+| `ICLOSED_WEBHOOK_TOKEN` | a long random string you choose; goes on the iClosed webhook URL as `?token=` (§6). Unset → the route answers 401 | **server only** |
+| `NEXT_PUBLIC_ICLOSED_CONFIRMATION_EMBED` | `true` → `/confirmed` shows iClosed's call-details widget instead of the plain "check your invite" card | public |
+| `NEXT_PUBLIC_TYPEFORM_ID` | only while `APPLICATION_PROVIDER` is `"typeform"`: the inline application Typeform. Still accepted by the Typeform webhook when set | public + server (webhook gate) |
+| `NEXT_PUBLIC_TYPEFORM_ENDING_QUALIFIED_REF` | only with the Typeform provider: the `ref` of that form's QUALIFIED ending | public + server (webhook) |
 | `NEXT_PUBLIC_TYPEFORM_ID_BIO` | the separate bio form opened from `/bio` | public + server (webhook gate) |
 | `NEXT_PUBLIC_TYPEFORM_ID_WEBINAR` | the webinar registration form opened from `/webinar`; unset → "Registration opens soon" toast | public + server (webhook gate) |
-| `TYPEFORM_WEBHOOK_SECRET` | Typeform → Connect → Webhooks, ONE value typed on ALL THREE forms' webhooks | **server only** |
+| `TYPEFORM_WEBHOOK_SECRET` | Typeform → Connect → Webhooks, ONE value typed on every Typeform's webhook (bio, webinar) | **server only** |
 | `CLOSE_API_KEY` | Close → Settings → Developer → API Keys | **server only** |
 | `CLOSE_WEBHOOK_SIGNATURE_KEY` | printed once by `npm run close:register` | **server only** |
 | `NEXT_PUBLIC_VIDALYTICS_ID` | the Step 1 video on `/`: embed snippet `vidalytics_embed_{ID}` | public |
 | `NEXT_PUBLIC_VIDALYTICS_ACCOUNT_ID` | same snippet, `/embeds/{ACCOUNT}/{ID}/`; both or neither | public |
 | `NEXT_PUBLIC_VIDALYTICS_WEBINAR_ID` / `_WEBINAR_ACCOUNT_ID` | the `/webinar` hero video's own embed snippet, both or neither | public |
-| `FACTSHEET_PUBLIC` | `true` shows the factsheet download card on `/confirmed`. Default off. Read at build | server, build time |
-| `NEXT_PUBLIC_ICLOSED_URL` | the iClosed scheduler URL. Only read while `APPLICATION_PROVIDER` is `"iclosed"` (§6) | public |
-| `ICLOSED_WEBHOOK_TOKEN` | a long random string you choose; goes on the iClosed webhook URLs as `?token=` (§6) | **server only** |
+| `FACTSHEET_PUBLIC` | `true` shows the factsheet card on `/confirmed` AND lets `/api/factsheet` serve the file (404 otherwise). Default off | server |
+| `META_GRAPH_API_URL` | tests only: points the CAPI sender at a local mock. Never set it in Vercel | server, tests |
 | `NEXT_PUBLIC_SITE_URL` | `https://apply.quantfarmingteam.io` | public + server |
 | `NEXT_PUBLIC_TIKTOK_PIXEL_ID` | TikTok Events Manager, **OFF** | public |
 | `NEXT_PUBLIC_GOOGLE_ADS_ID` / `_LEAD_LABEL` | Google Ads conversion, **OFF** | public |
@@ -75,7 +83,7 @@ pixel inits. Stored in `localStorage` + cookie `qf_attr`.
 | `referrer` | `document.referrer` | first touch wins |
 | `lead_id` | generated UUID | once per visitor |
 
-## 3. Typeform hidden fields (create ALL 16, exact names, on ALL THREE forms)
+## 3. The 16 application params (Typeform hidden fields; iClosed URL params)
 
 ```
 lead_id  event_id  cta_source
@@ -84,7 +92,12 @@ fbclid  campaign_id  adset_id  ad_id  fbc  fbp
 landing_path  referrer
 ```
 
-Typeform silently drops hidden fields that don't exist on the form.
+`HIDDEN_FIELDS` / `APPLICATION_PARAM_KEYS` in `config/tracking.ts`. On a
+Typeform, create all 16 as hidden fields with exactly these names: Typeform
+silently drops hidden fields that don't exist on the form. On iClosed nothing
+has to be created: they ride on the widget URL, iClosed stores them and
+returns them in its webhooks (as named keys and as `utmKey_#` / `utmValue_#`
+pairs) and on the `/confirmed` redirect. Make maps them from there.
 `event_id` is the dedup key. Without it every Lead counts twice.
 `gclid` and `ttclid` are not carried: this is a Meta-only stack.
 
@@ -93,7 +106,7 @@ Typeform silently drops hidden fields that don't exist on the form.
 
 | Form | Page | `cta_source` | `landing_path` | After submit |
 |---|---|---|---|---|
-| `vsl` (`NEXT_PUBLIC_TYPEFORM_ID`, inline) | `/` | the last CTA clicked before the form mounted (`step1`, `room`, `included`, `selective`, `faq`, `closer`, `sticky`), else `direct` | captured first touch | nothing: the ending screen stays in the card; the qualified ending's button goes to `/confirmed?lead_id=…` (§6) |
+| iClosed widget (`NEXT_PUBLIC_ICLOSED_URL`) | `/` | the FIRST CTA clicked (`step1`, `room`, `included`, `selective`, `faq`, `closer`, `sticky`), else `direct` | captured first touch | iClosed redirects to `/confirmed` once the call is booked (§6) |
 | `bio` (`NEXT_PUBLIC_TYPEFORM_ID_BIO`, popup) | `/bio` | `ig_bio` (forced) | `/bio` (forced) | `/bio/thank-you` |
 | `webinar` (`NEXT_PUBLIC_TYPEFORM_ID_WEBINAR`, popup) | `/webinar` | `webinar` (forced) | `/webinar` (forced) | `/webinar/thank-you` |
 
@@ -108,7 +121,7 @@ Meta ad URL template (Ads Manager → ad → Website URL / URL parameters):
 ```
 
 Webhook URL: `https://apply.quantfarmingteam.io/api/webhooks/typeform`,
-secret = `TYPEFORM_WEBHOOK_SECRET`, configured on **all three** forms with the
+secret = `TYPEFORM_WEBHOOK_SECRET`, configured on **every** Typeform with the
 **same** secret. The route matches `form_response.form_id` against the three
 configured ids and answers `200 {skipped: "unknown_form"}` for anything else
 (a form this app never opened carries no hidden fields and would relay a Lead
@@ -124,16 +137,20 @@ into CAPI `fn` / `ln` for better match quality.
 | Event | Where | Meta | GA4 | Notes |
 |---|---|---|---|---|
 | `PageView` | every route | standard | ✓ | `once()` per page load |
-| `ViewContent` | `/`, `/bio`, `/webinar`, `/confirmed` | standard | ✓ | `/`: Step 1 video frame ≥50% visible, `content_name: vsl`; `/bio`: hero CTA block ≥50% visible, `content_name: bio`; `/webinar`: hero video frame ≥50% visible, `content_name: webinar`; `/confirmed`: header band, `content_name: confirmed` |
+| `ViewContent` | `/`, `/bio`, `/webinar`, `/confirmed` | standard | ✓ | `/`: Step 1 video frame ≥50% visible, `content_name: vsl`; `/bio`: hero CTA block ≥50% visible, `content_name: bio`; `/webinar`: hero video frame ≥50% visible, `content_name: webinar`; `/confirmed`: on load, `content_name: confirmed` |
 | `vsl_play` | `/`, `/webinar` | custom | ✓ | first `play` on the Vidalytics `<video>`; never on `/bio`, `/bio/thank-you`, `/confirmed` (no video) or `/webinar/thank-you` (untracked embed). Vidalytics' own native pixel stays OFF |
 | `vsl_watch_25/50/75/100` | `/`, `/webinar` | custom | ✓ | `timeupdate` ratio; 100 at ≥95% or `ended` |
-| `cta_click` | `/`, `/bio`, `/webinar` | custom | ✓ | on `/`: `cta_source` is the button itself, `step1 \| room \| included \| selective \| faq \| closer \| sticky`; `ig_bio` on `/bio` with `cta_button: nav \| hero`; `webinar` on `/webinar` with `cta_button: nav \| hero \| mid \| final \| sticky` (`cta_button` is params only, never a hidden field) |
-| `application_start` | `/`, `/bio`, `/webinar` | custom | ✓ | on `/` the inline form's `onStarted` (first interaction, see §6); on the popups `onReady`; same `cta_source` rule as the hidden field |
-| **`Lead`** | `/` inline `onSubmit`, `/bio` and `/webinar` popup `onSubmit` | standard | ✓ (+ `generate_lead`) | browser half, immediate; `event_id` = hidden field. Never on `/confirmed` |
+| `cta_click` | `/`, `/bio`, `/webinar` | custom, sent as **`CtaClick`** | ✓ (`cta_click`) | Meta gets the custom event `CtaClick` (`META_EVENT_NAME`), browser only, no CAPI twin; GA4 and the dataLayer keep `cta_click`. On `/`: `cta_source` is the button itself, `step1 \| room \| included \| selective \| faq \| closer \| sticky`; `ig_bio` on `/bio` with `cta_button: nav \| hero`; `webinar` on `/webinar` with `cta_button: nav \| hero \| mid \| final \| sticky` |
+| `application_start` | `/bio`, `/webinar` (and `/` with the Typeform provider) | custom | ✓ | popup `onReady`; inline Typeform `onStarted`. Not available with iClosed |
+| **`Lead`** | `/bio` and `/webinar` popup `onSubmit` | standard | ✓ (+ `generate_lead`) | browser half, immediate; `event_id` = hidden field. NOT on `/` (iClosed: server only) and never on `/confirmed` |
+| **`Schedule`** | `/confirmed`, when the redirect carries `lead_id` | standard | ✓ | browser half; `event_id` = `<lead_id>-Schedule`, the id the iClosed webhook and the Close relay send |
 | `confirmed_view` | `/confirmed` | not sent | ✓ | GA4 + dataLayer only, once, with the `lead_id` from the URL |
 | `WebinarRegistration` | `/webinar` popup `onSubmit` | custom | ✓ | browser only, fired right after the Lead with the SAME `event_id`; `cta_source: webinar` |
 | **`Lead`** (server) | webhook → CAPI | standard | n/a | **source of truth**; same `event_id` → deduped |
-| `QualifiedLead` (server) | Typeform webhook → CAPI | custom | n/a | only when `form_response.ending.ref` equals `NEXT_PUBLIC_TYPEFORM_ENDING_QUALIFIED_REF`; `event_id` = `<lead_id>-QualifiedLead`; same user_data as the Lead; no browser twin |
+| **`Lead`** (server) | iClosed webhook → CAPI | standard | n/a | Contact created at stage Potential; `event_id` = the widget's `event_id` param |
+| `QualifiedLead` (server) | iClosed webhook → CAPI (Typeform webhook with that provider) | custom | n/a | Contact created at stage Qualified; `event_id` = `<lead_id>-QualifiedLead`; no browser twin |
+| `Disqualified` (server) | iClosed webhook → CAPI | custom | n/a | Contact created at stage Disqualified; `<lead_id>-Disqualified`, same name and id as the Close relay's |
+| **`Schedule`** (server) | iClosed webhook → CAPI | standard | n/a | Call booked; `<lead_id>-Schedule` |
 | **`Schedule`** (server) | Close webhook → CAPI | standard | n/a | lead status → `Booked`; `content_name: sales_call` |
 | **`DepositPaid`** (server) | Close webhook → CAPI | custom | n/a | lead status → `Deposit Paid`; no value |
 | **`Purchase`** (server) | Close webhook → CAPI | standard | n/a | lead status → `Closed`; value from the opportunity |
@@ -145,15 +162,16 @@ attribution payload merged in.
 
 ### Lead: identical to julia-lp / raph-lp
 
+The Typeform pages (`/bio`, `/webinar`). For `/` see §6: there the Lead is
+server only, from the iClosed webhook.
+
 1. One `event_id` is minted per page load and put in the form's hidden
-   fields: on `/` when the inline form mounts (`mountInlineApplication()`), on
-   `/bio` and `/webinar` on the first CTA click (`openApplication()`).
-   Remounting or reopening reuses it; the id is never re-minted.
+   fields on the first CTA click (`openApplication()`). Reopening reuses it;
+   the id is never re-minted.
 2. Typeform `onSubmit` → browser `Lead` fires immediately, client-side, with
    that `event_id` (`once()`, so a double callback cannot double-fire).
-3. What happens next is UX only, and no tracking depends on it. On `/`
-   nothing navigates: the form's ending screen stays in the card (§6). On the
-   popups, ~800ms later (so the pixel beacon is on the wire) the handler
+3. What happens next is UX only, and no tracking depends on it. ~800ms later
+   (so the pixel beacon is on the wire) the handler
    closes the popup and sends the window to `/bio/thank-you` or
    `/webinar/thank-you` (PageView only). `/thank-you` is kept as a fallback
    page and fires nothing. Do NOT enable Typeform's "redirect on completion"
@@ -173,7 +191,10 @@ ViewContent › PageView (adjust once traffic runs).
 
 ### Typeform → Close: owned by Make, not this repo
 
-Nothing in this codebase writes to Close. Make creates the lead and contact
+Nothing in this codebase writes to Close. For `/`, Make's iClosed scenario
+creates the lead with **Funnel = iClosed** and writes `fbc`, `fbp`, `fbclid`,
+`lead_id` and `event_id` to the same custom fields (`CLOSE_FIELDS`), and sets
+status Booked on Call booked. For the Typeform pages, Make creates the lead and contact
 from the Typeform submission and fills the attribution fields (Source, Medium,
 Campaign, Ad Set, Ad Name, Campaign ID, Adset ID, Ad ID, Funnel = Typeform)
 from the same hidden fields listed in §3. `CLOSE_API_KEY` here is read-only:
@@ -207,7 +228,7 @@ header, non-hex or odd-length key → 401 for everything.
 3. Label in `CLOSE_LEAD_STATUS_EVENTS` (or the opportunity table, empty today)?
    else `unmapped_status`. Nothing above costs an API call.
 4. Fetch the lead (`GET /lead/{id}/`).
-5. Funnel = `Typeform`, trimmed, case-insensitive? else `wrong_lead_type`
+5. Funnel is `Typeform` or `iClosed` (`RELAY_FUNNELS`), trimmed, case-insensitive? else `wrong_lead_type`
    (DM and YouTube leads never saw the pixel).
 6. `event_time` = the activity's `date_updated` / `date_created`, naive
    timestamps parsed as UTC. Unparseable → `no_event_time`. Older than 7 days →
@@ -388,79 +409,121 @@ performance wording, and on brackets and em dashes.
 
 **CTAs scroll, they do not open.** Every Apply button
 (`components/cream/ApplyCta.tsx`) is a link to `#apply` (smooth scroll is
-CSS) that fires `cta_click` with its own `cta_source` and remembers it
-(`lib/cta-source.ts`). The mobile sticky bar (`StickyBar.tsx`, phones only)
-appears once Step 1 has scrolled away and hides whenever the Step 2 card is
-on screen; `inert` while hidden.
+CSS) that fires `cta_click` (Meta: `CtaClick`) with its own `cta_source` and
+records it (`lib/cta-source.ts`: the FIRST click is the one that sticks). The
+mobile sticky bar (`StickyBar.tsx`, phones only) appears once Step 1 has
+scrolled away and hides whenever the Step 2 card is on screen; `inert` while
+hidden.
 
-**The application form and the provider switch.** Step 2 renders
+**The application and the provider switch.** Step 2 renders
 `<ApplicationForm provider={APPLICATION_PROVIDER} />`
-(`config/tracking.ts`, `"typeform" | "iclosed"`).
+(`config/tracking.ts`, `"iclosed" | "typeform"`). Each provider is its own
+chunk, so the page downloads only the one in use.
 
-`typeform` (live). `TypeformApplication.tsx` mounts `NEXT_PUBLIC_TYPEFORM_ID`
-inline through `mountInlineApplication()`: `createWidget` with the 16 hidden
-fields, `inlineOnMobile`, `autoFocus: false`, `hideHeaders`, `hideFooter`,
-`opacity: 0`.
+### iClosed (live)
 
-1. **Mount timing.** The hidden fields are frozen into the iframe URL at mount.
-   The mount waits until the card is within 800px of the viewport AND the Meta
-   `_fbp` cookie exists (or 2.5s have passed), so a first-time visitor's
-   application still carries `fbp`. Because of that freeze, the `cta_source`
-   hidden field is the last CTA clicked BEFORE the mount, or `direct`; the
-   browser Lead reads it at submit time.
-2. **`application_start`** fires on `onStarted` (first interaction), not
-   `onReady`.
-3. **`onSubmit`** fires the browser `Lead` (+ GA4 `generate_lead`) with the
-   hidden-field `event_id`. It does NOT redirect.
-4. **`onEndingButtonClick({ ref })`**: when `ref` equals
-   `NEXT_PUBLIC_TYPEFORM_ENDING_QUALIFIED_REF` the visitor is sent to
-   `/confirmed?lead_id=<lead_id>` (lead_id only, no PII in the URL). Any other
-   ending does nothing, so the disqualified copy is read inline: give that
-   ending NO button. With the env unset every ending button counts as
-   qualified, with a console warning in dev.
+**Widget.** `IClosedApplication.tsx` loads
+`https://app.iclosed.io/assets/widget.js` once (`next/script`,
+`afterInteractive`) and renders
+`<div class="iclosed-widget" data-url="…" title="QuantFarming application">`.
+`data-url` is `NEXT_PUBLIC_ICLOSED_URL` plus the 16 params (empty ones
+omitted, percent-encoded). It is built in the browser once the card is within
+800px of the viewport AND the Meta `_fbp` cookie exists (or 2.5s have
+passed); until then the box shows a skeleton of the same height.
 
-Typeform setup for this form: all 16 hidden fields (§3); a qualified ending
-WITH a button, its ref in the env; a disqualified ending with NO button;
-"redirect on completion" OFF; the webhook URL and secret from §3.
+What iClosed's script does with it (read from the script itself): it turns
+the node into an iframe, watches the DOM for new `.iclosed-widget` nodes,
+resizes the node to its content, and builds the iframe URL from, in rising
+priority, the `utm_*` / `_fbp` / `_fbc` cookies, the `data-url` query, and
+**the page's own query string**, plus `embedType` and `referrerUrl` (the full
+page URL). So a param present on the landing URL beats ours of the same name
+(same value in practice), and iClosed also receives `_fbp` / `_fbc` under
+those names.
 
-`iclosed` (stub, off). `IClosedApplication.tsx` embeds
-`NEXT_PUBLIC_ICLOSED_URL` in an iframe with the same 16 keys appended as URL
-params. The Lead's active path is the WEBHOOK
-(`app/api/webhooks/iclosed/route.ts`); a `postMessage` listener would also
-fire the browser Lead with the same `event_id`, but the message it listens
-for has not been verified against a live iClosed embed. iClosed webhooks
-have no signature, so create one per trigger with the token and the trigger's
-key on the URL:
+**`cta_source` and the remount.** The param is the first CTA clicked, else
+`direct`. The widget usually mounts before any click, so on the first CTA
+click the node is replaced (new key → new node → new iframe) with the
+updated URL, PROVIDED the visitor has not touched the widget. Once the iframe
+has had focus (window `blur` with the iframe as `document.activeElement`) it
+is left alone, so answers in progress are never lost; `cta_click` fires
+either way. `lead_id` and `event_id` do not change across a remount.
+
+**No browser Lead.** The widget emits nothing about a submission, and
+iClosed's native Meta pixel connection stays OFF. Everything comes from the
+webhook.
+
+**Webhook.** `app/api/webhooks/iclosed/route.ts`, one URL for every trigger:
 
 ```
-https://apply.quantfarmingteam.io/api/webhooks/iclosed?token=<ICLOSED_WEBHOOK_TOKEN>&event=<key>
+https://apply.quantfarmingteam.io/api/webhooks/iclosed?token=<ICLOSED_WEBHOOK_TOKEN>
 ```
 
-| `event` key | iClosed trigger | CAPI |
+iClosed has no signing secret, so the token is the auth: compared in constant
+time, 401 when wrong or when the env is unset. The delivery is matched on
+`hookType` and, for contacts, `status` (`ICLOSED_WEBHOOK_EVENTS` in
+`config/tracking.ts`):
+
+| iClosed delivery | CAPI event | `event_id` |
 |---|---|---|
-| `contact_qualified` | Contact created (Qualified) | `Lead` (the passed `event_id`) + `QualifiedLead` (`<lead_id>-QualifiedLead`) |
-| `contact_disqualified` | Contact created (Disqualified) | `Lead` + `Disqualified` (`<lead_id>-Disqualified`) |
-| `call_booked` | Call booked | `Schedule` (`<lead_id>-Schedule`, the id the Close relay uses, so Meta collapses the pair) |
-| `call_cancelled` | Call cancelled | nothing |
+| Contact created, stage Potential | `Lead` (standard) | the `event_id` param, else `<lead_id>-Lead` |
+| Contact created, stage Qualified | `QualifiedLead` (custom) | `<lead_id>-QualifiedLead` |
+| Contact created, stage Disqualified | `Disqualified` (custom) | `<lead_id>-Disqualified` (the Close relay's id) |
+| Call booked | `Schedule` (standard) | `<lead_id>-Schedule` (the id `/confirmed` and the Close relay use) |
+| Call cancelled / rescheduled / outcome added | none, logged | |
+| anything else (Contact updated, other stages) | none, ignored | |
 
-The token is compared in constant time; unset → 401 on everything. The
-payload is read tolerantly (email, phone and the 16 keys by name, anywhere
-in the JSON) because iClosed's field layout is unverified: the route has
-only been tested with hand-made payloads. It answers 200 except 401 (token),
-400 (unparseable) and 503 (a retryable CAPI failure). It never writes to
-Close. The keys are `ICLOSED_WEBHOOK_EVENTS` in `config/tracking.ts`.
+"Contact by status" is read as "Contact created". `user_data`: `em` and `ph`
+normalized and SHA-256, `fbc`, `fbp`, `external_id` = hashed `lead_id`,
+`client_ip_address` from the payload's `ipAddress`, and `client_user_agent`
+if a payload ever carries one (iClosed documents none). `Lead` and
+`QualifiedLead` go out as website events with `event_source_url`; `Schedule`
+and `Disqualified` as `system_generated`, like the Close relay's.
+
+The payload is read by field NAME wherever it sits (shallowest first),
+because iClosed documents the fields but not the envelope. Our params are
+read from both shapes it sends, named keys and `utmKey_#` / `utmValue_#`
+pairs, into one object; a named key wins.
+
+Once only: iClosed fires Potential twice per lead (email, then phone) and may
+redeliver. Each `(event, event_id)` that was sent is remembered by the server
+instance and a repeat is answered `200 {skipped: "duplicate"}`; across
+instances Meta collapses it on the id. A failed send is not remembered.
+HTTP: 401 token · 400 unparseable · 503 only on a retryable CAPI failure ·
+200 otherwise. It never writes to Close.
+
+**`/confirmed`** (also at `/demo/confirmed`, a rewrite): where iClosed
+redirects after a booking. Its query carries our params AND the invitee's
+name, email and phone, so `ConfirmedTracking.tsx` does this in order: read
+`lead_id`, `event_id`, `fbc`, `fbp` → `history.replaceState` to the bare path
+→ restore `_fbc` / `_fbp` from the query if the browser has neither → only
+then load the tags: PageView, ViewContent (`content_name: confirmed`), the
+browser `Schedule` with `<lead_id>-Schedule` when `lead_id` is present, and
+GA4 `confirmed_view`. No Lead. `lib/attribution.ts` stores the path only as
+`landing_path` on this page, never its query. With
+`NEXT_PUBLIC_ICLOSED_CONFIRMATION_EMBED=true` and a booking in the query
+(`invitee_uuid`), the plain "check your invite" card is replaced by iClosed's
+`call-details-widget`, which is handed the original query on its own
+`data-url`. `noindex`, canonical `/confirmed`.
+
+**Factsheet.** The file is `private/factsheet.pdf`, outside `/public`, so it
+has no URL of its own. `app/api/factsheet` serves it, whole and unaltered,
+only while `FACTSHEET_PUBLIC=true`; otherwise 404. The card on `/confirmed`
+is gated by the same flag.
+
+### Typeform (kept behind the switch)
+
+`TypeformApplication.tsx` mounts `NEXT_PUBLIC_TYPEFORM_ID` inline
+(`createWidget`, the 16 hidden fields, `hideHeaders`, `hideFooter`,
+`opacity: 0`, no autofocus). `onSubmit` fires the browser `Lead` and does not
+redirect; `onEndingButtonClick` sends the visitor to `/confirmed?lead_id=…`
+for the ending whose ref is `NEXT_PUBLIC_TYPEFORM_ENDING_QUALIFIED_REF`; the
+Typeform webhook sends `QualifiedLead` for that ending. Switching back also
+means restoring the Step 2 stepper copy and the `/confirmed` copy, which are
+written for a booking flow.
 
 **Video.** Step 1 uses `NEXT_PUBLIC_VIDALYTICS_ID` +
 `NEXT_PUBLIC_VIDALYTICS_ACCOUNT_ID` through `VideoPlayer`, loaded after
 hydration, 16:9, reporting `vsl_play` / `vsl_watch_*`.
-
-**`/confirmed`** (also at `/demo/confirmed`, a rewrite). Header band, "What
-happens next", "Before your call", the factsheet card only when
-`FACTSHEET_PUBLIC=true`, a short FAQ, the same footer. PageView +
-ViewContent (`content_name: confirmed`) and GA4 `confirmed_view` with the
-`lead_id` from the URL. No Lead. `noindex`, canonical `/confirmed`.
-`/factsheet.pdf` is served with `X-Robots-Tag: noindex` whether or not the
-card is shown: the flag hides the link, not the file.
 
 **Retired.** `/demo` → 308 `/` (query string preserved); `/demo/thank-you` →
 308 `/thank-you` (`next.config.ts`).
@@ -488,19 +551,22 @@ npm test
 # builds (copy:check first), then runs tests/:
 #  · typeform-webhook.test.mjs: signature with the one shared secret, the three-form gate,
 #    partials, event_id round trip and fallback, forced landing_path, the QualifiedLead
-#    decision per ending ref, and the iClosed stub route (token, keys, event ids).
+#    decision per ending ref.
 #    It also GETs every page from the production server. For /: theme, canonical, every
 #    section and its copy against data/home.ts, pending blocks OFF, the inline form column,
 #    every CTA and its cta_source, the offer copy against data/offer.ts, the dollar and
 #    percent guard, no bracket and no em dash. The offer clock is unit-tested on both sides
 #    of the deadline. For /confirmed: every block, the factsheet card OFF, the /demo/confirmed
 #    alias. Plus the /demo redirects, sitemap and robots, the cream legal pages, /webinar
-#    (unchanged) and the factsheet file.
+#    (unchanged), and that the factsheet has no public URL (404 with the flag off).
+#  · iclosed-webhook.test.mjs: the iClosed route against a MOCK Meta: token, every stage
+#    mapping, both param shapes, match keys, duplicates sent once, 503 on a transient
+#    failure; and /api/factsheet answering 200 with FACTSHEET_PUBLIC=true.
 #  · close-webhook.test.mjs: the production server + mock Close API (signature, skips, the
 #    status map, event ids, match keys, opportunity value, the Funnel gate, the 7-day cutoff,
 #    every HTTP status, and that the relay never writes to Close).
-#  · close-config.test.mjs: the config contract (forms, CTA sources, hidden fields, iClosed
-#    triggers, the Close mapping).
+#  · close-config.test.mjs: the config contract (forms, CTA sources, the 16 params, the
+#    iClosed map, CtaClick, the Close mapping, RELAY_FUNNELS).
 CLOSE_WEBHOOK_SIGNATURE_KEY=<hex> npm run close:webhook:test -- https://apply.quantfarmingteam.io
 # smoke test against a deployment (expects skipped:stale or lead_fetch_failed: signature + routing proven)
 ```
