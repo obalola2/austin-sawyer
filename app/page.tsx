@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import type { Metadata, Viewport } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -100,6 +102,8 @@ export default async function HomePage() {
     { ...selective.no, items: filled(selective.no.items), tone: "no" },
   ].filter((c) => c.items.length > 0);
   const faqItems = faq.items.filter((i) => i.a !== null);
+  // The photo slot stays empty until the file is actually in /public.
+  const hasMentorPhoto = existsSync(join(process.cwd(), "public", mentor.photo));
 
   return (
     <CreamTheme>
@@ -316,7 +320,7 @@ export default async function HomePage() {
             <p className="d-label">{`${mentor.number} · ${mentor.label}`}</p>
             <div className="d-mentor">
               <div className="d-mentor-aside">
-                {mentor.photo ? (
+                {hasMentorPhoto ? (
                   <Image src={mentor.photo} alt={mentor.photoAlt} width={640} height={800} sizes="(min-width: 768px) 320px, 100vw" />
                 ) : null}
                 <figure className="d-quote">
@@ -359,7 +363,7 @@ export default async function HomePage() {
                     <Image src={m.photo!} alt={m.name!} width={320} height={320} sizes="(min-width: 768px) 200px, 45vw" />
                     <h3>{m.name}</h3>
                     <p className="d-team-role">{m.role}</p>
-                    {m.bio ? <p>{m.bio}</p> : null}
+                    <p>{m.bio}</p>
                   </li>
                 ))}
               </ul>
@@ -402,7 +406,7 @@ export default async function HomePage() {
                 {faqItems.map((item) => (
                   <div key={item.q}>
                     <dt>{item.q}</dt>
-                    <dd>{item.a}</dd>
+                    <dd>{item.lead ? `${item.lead} ${item.a}` : item.a}</dd>
                   </div>
                 ))}
               </dl>

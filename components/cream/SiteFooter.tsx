@@ -2,16 +2,9 @@ import Link from "next/link";
 import { HOME } from "@/data/home";
 import CreamWordmark from "./CreamWordmark";
 
-/**
- * Footer for every cream-theme page. Copy: data/home.ts `footer`. Prints the
- * three draft paragraphs (Education / Testimonials / Risk) once ALL three are
- * filled; until then it prints `interim`, so no page ships without its risk
- * disclosures.
- */
+/** Footer for every cream-theme page. Copy: data/home.ts `footer`. */
 export default function SiteFooter() {
   const { footer } = HOME;
-  const ready = footer.disclosures.every((d) => d.body !== null);
-  const paragraphs = ready ? footer.disclosures : footer.interim;
   return (
     <footer className="d-footer">
       <div className="d-wrap">
@@ -28,8 +21,8 @@ export default function SiteFooter() {
             ))}
           </nav>
         </div>
-        <div className="d-footer-legal" data-disclosures={ready ? "final" : "interim"}>
-          {paragraphs.map((p) => (
+        <div className="d-footer-legal">
+          {footer.disclosures.map((p) => (
             <p key={p.label}>
               <strong>{p.label}.</strong> {p.body}
             </p>

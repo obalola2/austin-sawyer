@@ -12,10 +12,10 @@
  * [BRACKETS] can reach the page: `npm run copy:check` (run before every build)
  * fails on any bracket or em dash in this file.
  *
- * Two kinds of null, marked on each line:
- *   DRAFT    the wording exists in Shah's draft but was not in the build spec.
- *            Paste it verbatim.
- *   CONFIRM  Sawyer has to confirm a fact before the line can be written.
+ * What is still null is marked CONFIRM: Sawyer has to confirm a fact (or
+ * supply an asset) before the line can be written. Everything else is Shah's
+ * draft, transcribed as written except that em dashes became commas, periods
+ * or colons.
  *
  * No em dashes. No performance or return figures: the only dollar amount on
  * the page is the discount (data/offer.ts) and the only percent signs are the
@@ -51,9 +51,13 @@ export type StudentCard = {
 };
 
 /** A team card renders only when name AND photo are set. */
-export type TeamMember = { role: string; name: string | null; photo: string | null; bio: string | null };
+export type TeamMember = { role: string; name: string | null; photo: string | null; bio: string };
 
-export type FaqItem = { q: string; a: string | null };
+/**
+ * `lead` is an optional first sentence that is still pending: the answer
+ * prints "<lead> <a>" once it is set and just <a> until then.
+ */
+export type FaqItem = { q: string; a: string | null; lead?: string | null };
 
 const ROOM_MEDIA: RoomMedia[] = [];
 
@@ -107,19 +111,18 @@ export const HOME = {
 
   step2: {
     pill: "STEP 2",
-    title: "Complete a Short Application",
-    /** No booking calendar: a team member calls the applicant. */
-    progress: ["Apply", "We reach out"],
+    title: "Complete a Short Application & Book Your Call",
+    /** The two progress labels across the top of the card. The first is the active one. */
+    progress: ["Fill out the form", "Book your call"],
     heading: "QuantFarming · Application",
     intro: "On your call, we'll cover:",
-    /** Written from the build spec's summary of the draft. Check against the draft. */
     bullets: [
-      "Your starting point",
-      "How the Harvest Method works and why it's different",
+      "Where you're starting from and what you want trading to do for you",
+      "How the Harvest Method works, and why it's different from what you've tried",
       "How mentorship runs, in person in Arizona and live online",
-      "Whether you're a fit. We only take on traders we believe we can develop",
+      "Whether you're a fit. We only take on traders we believe we can develop.",
     ],
-    /** Shown in the form column while the form's env id is unset. */
+    /** Shown in the form column while the provider's env value is unset. */
     unsetNotice: "Applications open soon.",
     /** "<consentLead> Terms and Privacy Policy." with both words linked. */
     consentLead: "By entering your information, you consent to your data being saved under our",
@@ -131,14 +134,25 @@ export const HOME = {
     number: "01",
     label: "THE PROBLEM",
     heading: "Trading Alone Is the Most Expensive Way to Learn.",
-    /** DRAFT: the paragraph under the heading. */
-    body: null as string | null,
-    /** DRAFT: each card's body. A card with no body is dropped. */
+    body: "Most people learn the hard way. A strategy from YouTube, their own savings on the line, and nobody to tell them what went wrong. It's not a lack of effort. It's a lack of feedback and accountability." as string | null,
+    /** A card with no body is dropped. */
     cards: [
-      { title: "Information overload", body: null as string | null },
-      { title: "No one checks your work", body: null as string | null },
-      { title: "Every lesson costs money", body: null as string | null },
-      { title: "Nobody in your corner", body: null as string | null },
+      {
+        title: "Information overload",
+        body: "Hundreds of strategies, zero structure. You never know which one to trust." as string | null,
+      },
+      {
+        title: "No one checks your work",
+        body: "You repeat the same mistake for months because nobody is looking at your trades." as string | null,
+      },
+      {
+        title: "Every lesson costs money",
+        body: "Learning with real capital means paying for every mistake. Most people quit before it clicks." as string | null,
+      },
+      {
+        title: "Nobody in your corner",
+        body: "No one to ask, no one to compare notes with, no one keeping you disciplined." as string | null,
+      },
     ],
     /** The italic green pull line. The draft's "deposting" is corrected. */
     pull: "The fix isn't another course nor depositing your own money. It's a room full of the 1% who'll tell you the truth and hold you accountable.",
@@ -152,23 +166,32 @@ export const HOME = {
     heading: "Learn in the Room.",
     headingEm: "Or Join From Anywhere.",
     /**
-     * DRAFT: the paragraph ("Our team meets in person in sunny Arizona to
-     * trade, review and teach..."). Put the token {cadence} where the draft
-     * had its daily / weekly placeholder: it prints `cadence` when that is
-     * set and disappears, with the space before it, while it is null.
+     * The token {cadence} sits where the draft had its daily / weekly
+     * placeholder: it prints `cadence` when that is set and disappears, with
+     * the space before it, while it is null.
      */
-    body: null as string | null,
+    body: "Our team meets in person in sunny Arizona {cadence} to trade, review and teach. Can't make it? Every session runs live online too, so you're never learning alone." as string | null,
     /** CONFIRM: how often the team meets, e.g. "every week". */
     cadence: null as string | null,
-    /** Photos and short clips from /public/room. Empty: the carousel is not rendered. */
+    /**
+     * Photos and short clips from /public/room. Empty: the carousel is not
+     * rendered. CONFIRM: the assets. Captions, in order, as far as the draft
+     * has them (use `captions[i]` for media item i; a null caption means the
+     * item is not ready to add):
+     */
     media: ROOM_MEDIA,
+    captions: [
+      "Inside a live in-person session in Arizona.",
+      /** CONFIRM: the draft's second caption is cut off after "An early". */
+      null,
+    ] as (string | null)[],
     swipeLabel: "SWIPE FOR MORE",
-    /** DRAFT: three of the four items. A null item is dropped. */
+    /** A null item is dropped. */
     items: [
       "In-person group sessions in Arizona",
-      null,
-      null,
-      null,
+      "Every session streamed live, with replays",
+      "Mentors review your trades and tell you what to fix",
+      "A community of traders at every level",
     ] as (string | null)[],
     close: "Alone, a mistake can take months to spot. In the room, someone points it out the same day.",
   },
@@ -180,17 +203,21 @@ export const HOME = {
     label: "THE HARVEST METHOD",
     heading: "The Harvest Method:",
     headingEm: "Three Seasons From Zero to Getting Paid.",
-    /** DRAFT: the paragraph under the heading. */
-    body: null as string | null,
+    body: "Every trader we build goes through the same three seasons. No signals. No copy-trading. You learn to read the market yourself, then get paid on how well you trade it." as string | null,
     /** The three labels under the stalks in the illustration. */
     seasons: ["PLANT", "GROW", "HARVEST"],
-    /**
-     * The three cards are one set: they render only when ALL three bodies are
-     * filled. DRAFT: Plant and Grow.
-     */
+    /** The three cards are one set: they render only when ALL three bodies are filled. */
     cards: [
-      { number: "01", title: "Plant", body: null as string | null },
-      { number: "02", title: "Grow", body: null as string | null },
+      {
+        number: "01",
+        title: "Plant",
+        body: "Learn the rules, the reasoning and the risk management behind every trade, taught step by step." as string | null,
+      },
+      {
+        number: "02",
+        title: "Grow",
+        body: "Build the skill with daily reps on a practice account, with mentors reviewing every trade. Mistakes cost you nothing here." as string | null,
+      },
       {
         number: "03",
         title: "Harvest",
@@ -206,16 +233,18 @@ export const HOME = {
     number: "04",
     label: "WHAT'S INCLUDED",
     heading: "Everything You Need to Learn It Right.",
-    /** DRAFT: the line under the heading. */
-    body: null as string | null,
-    /**
-     * A null item is dropped. DRAFT: every item but the last, written WITHOUT
-     * the draft's bracketed confirm notes.
-     */
+    body: "Structure, practice, and people who've done it, from your first chart to your own plan." as string | null,
+    /** A null item is dropped. */
     items: [
-      /** CONFIRM: the 1:1 coaching line, written with its format once Sawyer confirms it. */
+      "Step-by-step curriculum, from your first chart to a full trade plan",
+      "Simulated practice account before your own capital is involved",
+      "In-person group sessions in Arizona",
+      "Every session live online, plus a full replay library",
+      /** CONFIRM: the 1:1 coaching line, written with its format and frequency. Hidden until then. */
       null,
-      "Optional: our 9 automated strategies, running in your own US regulated brokerage account.",
+      "Trade reviews with mentors",
+      "Private community of traders",
+      "Optional: our 9 automated strategies, running in your own US regulated brokerage account",
     ] as (string | null)[],
   },
 
@@ -226,7 +255,7 @@ export const HOME = {
     label: "STUDENTS",
     heading: "Real Students.",
     headingEm: "Real Starting Points.",
-    /** CONFIRM: quotes, names, starting points and videos from Sawyer. */
+    /** CONFIRM: quotes, names, starting points and videos from Sawyer. Card 1 is Jacob (last initial pending). */
     cards: [
       { quote: null, name: null, started: null, now: null, video: null, poster: null },
       { quote: null, name: null, started: null, now: null, video: null, poster: null },
@@ -241,18 +270,25 @@ export const HOME = {
   mentor: {
     number: "06",
     label: "MEET YOUR MENTOR",
-    /** A path under /public, e.g. "/sawyer.jpg". No Sawyer photo is in the repo yet. */
-    photo: null as string | null,
+    /**
+     * A path under /public. The image is rendered only when that file exists
+     * (checked at build); until then the quote block stands alone.
+     */
+    photo: "/sawyer.jpg",
     photoAlt: "Sawyer Oliphant",
-    /** Verbatim from the draft. */
-    quote: "My dream was to trade full time and not have a boss, now I teach others do the same.",
+    /** The draft's "teach others do the same" is corrected to "to do". */
+    quote: "My dream was to trade full time and not have a boss, now I teach others to do the same.",
     quoteBy: "SAWYER OLIPHANT",
     heading: "I Didn't Get the Hedge Fund Job.",
     headingEm: "God Had a Bigger Plan.",
-    /** DRAFT: the six paragraphs, one string each. */
-    paragraphs: null as string[] | null,
-    /** DRAFT: the bold paragraph that starts "That's why I started QuantFarming". */
-    strong: null as string | null,
+    paragraphs: [
+      "Six years ago, I was in a college dorm room, dreaming of becoming a trader. I didn't have the answers, so I tried to figure it out on my own.",
+      "I worked a bunch of jobs, but I never gave up on trading. My dream was to do it full time, without a boss. I thought I'd make it at a hedge fund in New York. I didn't get the job.",
+      "So I trusted God and went all in. Slowly, it started paying off.",
+      "But something was missing. I didn't have people to win and grow with. I felt alone.",
+    ] as string[] | null,
+    /** The bold paragraph. */
+    strong: "That's why I started QuantFarming: a community and family of traders, built on faith, using the same systems and framework I still use today. Nobody here learns alone." as string | null,
     name: "Sawyer Oliphant",
     role: "Founder & CEO, QuantFarming",
   },
@@ -262,14 +298,13 @@ export const HOME = {
   team: {
     label: "THE TEAM",
     heading: "Meet the QuantFarming Team.",
-    /** DRAFT: the line under the heading. */
-    body: null as string | null,
-    /** CONFIRM: names, photos and one line each from Sawyer. */
+    body: "The people you'll learn with, in the room in Arizona and live online." as string | null,
+    /** CONFIRM: names and photos from Sawyer. A member renders once both are set. */
     members: [
-      { role: "Head Mentor", name: null, photo: null, bio: null },
-      { role: "Trading Coach", name: null, photo: null, bio: null },
-      { role: "Community Lead", name: null, photo: null, bio: null },
-      { role: "Onboarding", name: null, photo: null, bio: null },
+      { role: "Head Mentor", name: null, photo: null, bio: "Leads the live trade reviews and in-person sessions." },
+      { role: "Trading Coach", name: null, photo: null, bio: "Runs 1:1 coaching and reviews student trades." },
+      { role: "Community Lead", name: null, photo: null, bio: "Hosts the community and keeps every student accountable." },
+      { role: "Onboarding", name: null, photo: null, bio: "Your first call after you join. Gets you set up and settled in." },
     ] as TeamMember[],
   },
 
@@ -280,30 +315,59 @@ export const HOME = {
     label: "IS THIS FOR YOU?",
     heading: "We're Selective.",
     headingEm: "Here's Why.",
-    /** DRAFT: three bullets each. A card with no bullets is not rendered. */
-    yes: { title: "This is for you if", items: [null, null, null] as (string | null)[] },
-    no: { title: "This isn't for you if", items: [null, null, null] as (string | null)[] },
+    /** A card with no bullets is not rendered. */
+    yes: {
+      title: "This is for you if",
+      items: [
+        "You're starting from zero and want to learn it properly",
+        "You've traded before, lost money, and want a real process",
+        "You'll put in the reps. We teach, you practice.",
+      ] as (string | null)[],
+    },
+    no: {
+      title: "This isn't for you if",
+      items: [
+        "You want someone to trade for you",
+        "You're looking for a get-rich-quick shortcut",
+        "You're not willing to practice before going live",
+      ] as (string | null)[],
+    },
   },
 
   /* ── FAQ ───────────────────────────────────────────────────────────────── */
 
   faq: {
     heading: "Questions We Get Asked",
-    /**
-     * An item with no answer is dropped. DRAFT: the three questions that are
-     * missing here altogether, with their answers.
-     */
+    /** An item with no answer is dropped. */
     items: [
-      /** DRAFT: the answer, without the draft's bracketed confirm note. */
-      { q: "Do I need money in an account to start?", a: null },
-      /** CONFIRM: hours per week. */
-      { q: "How much time does it take?", a: null },
-      /** CONFIRM: guarantee and refund terms. Do not invent one. */
-      { q: "Is there a guarantee?", a: null },
+      {
+        q: "Do I need trading experience?",
+        a: "No. We start from the ground up. Experienced traders who want structure are welcome too.",
+      },
+      {
+        q: "I'm not in Arizona. Can I still join?",
+        a: "Yes. Every session runs live online, with replays. The in-person room is a bonus, not a requirement.",
+      },
+      {
+        q: "How much time does it take?",
+        /** CONFIRM: the hours-per-week sentence. The answer prints without it until then. */
+        lead: null,
+        a: "Sessions are recorded, so you can learn around your schedule.",
+      },
+      {
+        q: "Do I need money in an account to start?",
+        a: "No. You practice on a simulated account first. When to go live, and with how much, is always your decision.",
+      },
+      {
+        q: "Is this a signals group?",
+        a: "No. We teach you to read the market and make your own decisions. No copying trades.",
+      },
       {
         q: "What happens on the call?",
         a: "A one-on-one walkthrough of the curriculum and mentorship, an honest read on whether it's a fit, and pricing in writing.",
       },
+      /** CONFIRM: guarantee and refund terms. Do not invent one. Hidden until then. */
+      { q: "Is there a guarantee?", a: null },
     ] as FaqItem[],
   },
 
@@ -322,25 +386,18 @@ export const HOME = {
       { label: "Privacy", href: "/privacy" },
       { label: "Full Disclosures", href: "/disclosures" },
     ],
-    /**
-     * DRAFT: the three paragraphs, exactly as written. While ANY of them is
-     * null the footer prints `interim` instead, so the page is never without
-     * its risk disclosures.
-     */
     disclosures: [
-      { label: "Education", body: null as string | null },
-      { label: "Testimonials", body: null as string | null },
-      { label: "Risk", body: null as string | null },
-    ],
-    /** The disclosures the previous page shipped with. Printed until the three above are filled. */
-    interim: [
       {
-        label: "Performance",
-        body: "Any results referred to on this site or in its materials are hypothetical back-tested results, not an actual trading record, and were prepared with the benefit of hindsight. No representation is made that any account will or is likely to achieve comparable results. Past performance, whether actual or simulated, does not guarantee future results. Trading is leveraged and carries a substantial risk of loss, and most traders lose money.",
+        label: "Education",
+        body: "QuantFarming provides trading education and software. Nothing on this page is personalized financial, investment, legal or tax advice. We do not take custody of client funds or exercise discretion over any account, and are not registered with any U.S. regulatory authority.",
       },
       {
-        label: "General",
-        body: "QuantFarming is a technology provider only. We provide software and educational material, not personalized financial, investment, legal or tax advice. We do not take custody of client funds, do not exercise discretion over any account, and are not registered with any U.S. regulatory authority. Consult a licensed professional before making any financial decision.",
+        label: "Testimonials",
+        body: "Testimonials reflect individual experiences and are not typical. Results vary with effort, experience and market conditions.",
+      },
+      {
+        label: "Risk",
+        body: "Trading is leveraged and carries a substantial risk of loss, and most traders lose money. Any performance referred to in QuantFarming materials is hypothetical and back-tested, not an actual trading record. Past performance, actual or simulated, does not guarantee future results.",
       },
     ],
     meta: "This site is not part of Facebook or Meta.",

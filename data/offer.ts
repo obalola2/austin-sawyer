@@ -103,12 +103,12 @@ export function offerState(now: Date, offer = OFFER): OfferState {
 
   const date = offerEndDate(offer);
   const amount = offerDiscount(offer);
-  const line = `${offer.name} pricing ends ${date}`;
+  const line = `${offer.name} pricing ends ${date}.`;
   const deadline = `Apply by ${date}, ${offerEndTime(offer)} ${offer.timeZoneLabel} to lock in ${amount} off enrollment.`;
   return {
     active,
     line,
-    faqLine: `${line}. ${risk}`,
+    faqLine: `${line} ${risk}`,
     closer: {
       label: `${offer.name.toUpperCase()} · PRIVATE STRATEGY CALL`,
       heading: "Stop Learning Alone.",
