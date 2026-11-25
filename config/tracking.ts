@@ -23,22 +23,27 @@ export const SUPPORT_EMAIL = "support@quantfarmingteam.io";
 export const VENDORS = {
   metaPixelId: process.env.NEXT_PUBLIC_META_PIXEL_ID ?? "",
   ga4Id: process.env.NEXT_PUBLIC_GA4_ID ?? "",
-  /** The VSL form (/). */
+  /** The application form, embedded INLINE in Step 2 on /. */
   typeformId: process.env.NEXT_PUBLIC_TYPEFORM_ID ?? "",
   /** The /bio form. A SEPARATE Typeform with the same 16 hidden fields. */
   typeformIdBio: process.env.NEXT_PUBLIC_TYPEFORM_ID_BIO ?? "",
   /** The /webinar registration form. A THIRD Typeform, same 16 hidden fields. */
   typeformIdWebinar: process.env.NEXT_PUBLIC_TYPEFORM_ID_WEBINAR ?? "",
-  /** The /demo application form, embedded INLINE. A FOURTH Typeform, same 16 hidden fields. */
-  typeformIdDemo: process.env.NEXT_PUBLIC_TYPEFORM_ID_DEMO ?? "",
+  /**
+   * The `ref` of the QUALIFIED ending on the application form. The inline
+   * embed sends the visitor to /confirmed when that ending's button is
+   * clicked, and the webhook sends QualifiedLead when a submission landed on
+   * it. Unset → every ending button counts as qualified in the browser (with
+   * a console warning in dev) and the webhook sends no QualifiedLead.
+   */
+  typeformEndingQualifiedRef: process.env.NEXT_PUBLIC_TYPEFORM_ENDING_QUALIFIED_REF ?? "",
+  /** The iClosed scheduler URL. Only read while APPLICATION_PROVIDER is "iclosed". */
+  iclosedUrl: process.env.NEXT_PUBLIC_ICLOSED_URL ?? "",
   vidalyticsEmbedId: process.env.NEXT_PUBLIC_VIDALYTICS_ID ?? "",
   vidalyticsAccountId: process.env.NEXT_PUBLIC_VIDALYTICS_ACCOUNT_ID ?? "",
   /** The /webinar hero video. Its own embed snippet; set BOTH or NEITHER. */
   vidalyticsWebinarEmbedId: process.env.NEXT_PUBLIC_VIDALYTICS_WEBINAR_ID ?? "",
   vidalyticsWebinarAccountId: process.env.NEXT_PUBLIC_VIDALYTICS_WEBINAR_ACCOUNT_ID ?? "",
-  /** The /demo Step 1 video. Its own embed snippet; set BOTH or NEITHER. */
-  vidalyticsDemoEmbedId: process.env.NEXT_PUBLIC_VIDALYTICS_DEMO_ID ?? "",
-  vidalyticsDemoAccountId: process.env.NEXT_PUBLIC_VIDALYTICS_DEMO_ACCOUNT_ID ?? "",
   /** Scaffolded, OFF. Flip `enabled` AND set the id to go live. */
   tiktok: {
     enabled: false,
@@ -74,6 +79,14 @@ export const EVENTS = {
    * from applications in Events Manager and GA4.
    */
   webinarRegistration: "WebinarRegistration",
+  /**
+   * Custom, SERVER only (CAPI). Sent by the Typeform webhook when a submission
+   * landed on the qualified ending, and by the iClosed webhook on "Contact
+   * created (Qualified)". event_id is `<lead_id>-QualifiedLead`.
+   */
+  qualifiedLead: "QualifiedLead",
+  /** GA4 + dataLayer only, fired once on /confirmed with the lead_id from the URL. */
+  confirmedView: "confirmed_view",
 } as const;
 
 export const META_STANDARD_EVENTS: ReadonlySet<string> = new Set([
@@ -116,35 +129,52 @@ export const HIDDEN_FIELDS = [
 
 export type HiddenField = (typeof HIDDEN_FIELDS)[number];
 
+/**
+ * The CTAs on / (each one scrolls to the Step 2 form). `cta_click` carries the
+ * one that was clicked; the `cta_source` hidden field carries the LAST one
+ * clicked before the form mounted, or "direct" when the visitor reached the
+ * form without clicking any (lib/cta-source.ts).
+ */
+export const HOME_CTA_SOURCES = ["step1", "room", "included", "selective", "faq", "closer", "sticky"] as const;
+export type HomeCtaSource = (typeof HOME_CTA_SOURCES)[number];
+
 /** Closed union: a typo here would open an unwatched bucket in reporting. */
-export type CtaSource = "hero" | "ig_bio" | "webinar" | "demo";
+export type CtaSource = HomeCtaSource | "direct" | "ig_bio" | "webinar";
 
 /**
  * Which control on the page was clicked. Rides on cta_click as `cta_button`
  * ONLY (event params); never a hidden field, never part of cta_source.
  */
-export type CtaButton = "hero" | "nav" | "mid" | "final" | "sticky" | "band";
+export type CtaButton = "hero" | "nav" | "mid" | "final" | "sticky";
 
 /* ── application forms ───────────────────────────────────────────────────── */
 
 /**
- * One entry per Typeform. A page opens exactly one of these (/demo embeds its
- * form inline instead of opening a popup, see lib/typeform.ts); the webhook
+ * Which application form Step 2 on / renders (components/cream/ApplicationForm.tsx).
+ * "typeform" is live. "iclosed" is a working stub: see docs/TRACKING.md §6.
+ */
+export const APPLICATION_PROVIDER: "typeform" | "iclosed" = "typeform";
+
+/**
+ * One entry per Typeform. A page uses exactly one of these (/ embeds its form
+ * inline, /bio and /webinar open a popup, see lib/typeform.ts); the webhook
  * accepts submissions from every one with a configured id and skips the rest.
  *
- * `ctaSource` is FORCED into the hidden field regardless of where the click
- * came from; `landingPath` (when set) overrides the captured first-touch
- * landing_path, so a /bio applicant is attributed to /bio even if the visitor
- * first landed on / weeks ago. `thankYouPath` is where the popup's onSubmit
- * sends the visitor AFTER the browser Lead has fired (UX only, see
- * lib/typeform.ts). `submitEvent` (when set) is one extra CUSTOM browser event
- * fired with the Lead on submit, sharing its event_id.
+ * `ctaSource` is the hidden field's value. On /bio and /webinar it is FORCED;
+ * on / it is only the fallback ("direct") and the last CTA clicked before the
+ * form mounted wins. `landingPath` (when set) overrides the captured
+ * first-touch landing_path, so a /bio applicant is attributed to /bio even if
+ * the visitor first landed on / weeks ago. `thankYouPath` is where a POPUP's
+ * onSubmit sends the visitor AFTER the browser Lead has fired (UX only, see
+ * lib/typeform.ts); the inline form on / never redirects on submit.
+ * `submitEvent` (when set) is one extra CUSTOM browser event fired with the
+ * Lead on submit, sharing its event_id.
  */
 export const APPLICATION_FORMS = {
   vsl: {
     typeformId: VENDORS.typeformId,
     envKey: "NEXT_PUBLIC_TYPEFORM_ID",
-    ctaSource: "hero",
+    ctaSource: "direct",
     landingPath: null,
     thankYouPath: "/thank-you",
     submitEvent: null,
@@ -165,14 +195,6 @@ export const APPLICATION_FORMS = {
     thankYouPath: "/webinar/thank-you",
     submitEvent: EVENTS.webinarRegistration,
   },
-  demo: {
-    typeformId: VENDORS.typeformIdDemo,
-    envKey: "NEXT_PUBLIC_TYPEFORM_ID_DEMO",
-    ctaSource: "demo",
-    landingPath: "/demo",
-    thankYouPath: "/demo/thank-you",
-    submitEvent: null,
-  },
 } as const satisfies Record<
   string,
   {
@@ -186,6 +208,30 @@ export const APPLICATION_FORMS = {
 >;
 
 export type ApplicationForm = keyof typeof APPLICATION_FORMS;
+
+/** Where a qualified applicant lands. Only `lead_id` rides in the URL, never PII. */
+export const CONFIRMED_PATH = "/confirmed";
+
+/* ── iClosed (stub, behind APPLICATION_PROVIDER) ─────────────────────────── */
+
+/**
+ * iClosed webhooks carry no signature, so each one is created with
+ * `?token=<ICLOSED_WEBHOOK_TOKEN>&event=<key below>` on its URL: one webhook
+ * per iClosed trigger, the key names the trigger. `metaEvent: null` is
+ * accepted and answered 200 with nothing sent. `alsoLead` sends the Lead with
+ * the hidden-field event_id first (the fallback while the embed's browser
+ * "form completed" message is unverified). Event ids: QualifiedLead,
+ * Disqualified and Schedule are `<lead_id>-<EventName>`, the SAME ids the
+ * Typeform webhook and the Close relay use, so Meta collapses a duplicate.
+ */
+export const ICLOSED_WEBHOOK_EVENTS = {
+  contact_qualified: { trigger: "Contact created (Qualified)", metaEvent: "QualifiedLead", alsoLead: true },
+  contact_disqualified: { trigger: "Contact created (Disqualified)", metaEvent: "Disqualified", alsoLead: true },
+  call_booked: { trigger: "Call booked", metaEvent: "Schedule", alsoLead: false },
+  call_cancelled: { trigger: "Call cancelled", metaEvent: null, alsoLead: false },
+} as const satisfies Record<string, { trigger: string; metaEvent: string | null; alsoLead: boolean }>;
+
+export type IclosedWebhookEvent = keyof typeof ICLOSED_WEBHOOK_EVENTS;
 
 /* ── Close CRM: what the Close → Meta relay keys on ─────────────────────── */
 

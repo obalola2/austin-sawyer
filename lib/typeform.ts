@@ -1,4 +1,4 @@
-// Typeform POPUP (/, /bio, /webinar) and INLINE widget (/demo), both with
+// Typeform INLINE widget (/) and POPUP (/bio, /webinar), both with
 // hidden-field attribution.
 //
 // All hidden fields in config/tracking.ts HIDDEN_FIELDS must exist on the form
@@ -10,24 +10,32 @@
 // server only when event_name AND event_id match, so the popup is built once
 // and reopened and never rebuilt with a new id.
 //
-// FOUR FORMS, one module: APPLICATION_FORMS in config/tracking.ts names the
-// Typeform id, the forced cta_source and (for /bio and /webinar) the forced
-// landing_path. A page opens exactly one form. The webinar form also fires
+// THREE FORMS, one module: APPLICATION_FORMS in config/tracking.ts names the
+// Typeform id, the cta_source and (for /bio and /webinar) the forced
+// landing_path. A page uses exactly one form. The webinar form also fires
 // its custom submitEvent (WebinarRegistration) next to the Lead, same id.
 //
-// /demo embeds its form inline in the Step 2 card (mountInlineApplication):
-// same hidden fields, same one-id-per-page-load rule, same submit path. The
-// only difference is application_start, which fires on Typeform's "submission
-// start" (first interaction) instead of onReady: an inline form is ready on
-// page load, and that would make application_start equal PageView.
+// / embeds its form inline in the Step 2 card (mountInlineApplication): same
+// hidden fields, same one-id-per-page-load rule. Three differences from the
+// popups:
+//   · application_start fires on Typeform's "submission start" (first
+//     interaction) instead of onReady: an inline form is ready on page load,
+//     and that would make application_start equal PageView.
+//   · onSubmit fires the Lead and does NOT navigate. The ending screen stays
+//     in the card: the disqualified ending is read in place, and the
+//     qualified ending's button calls onEndingButtonClick, which hands the
+//     ending `ref` to the caller (components/cream/TypeformApplication.tsx →
+//     /confirmed?lead_id=…).
+//   · cta_source is the last CTA clicked on the page, not a forced constant
+//     (lib/cta-source.ts).
 //
-// After the Lead is dispatched, onSubmit closes the popup and sends the top
-// window to the form's thankYouPath (/thank-you for the VSL form,
-// /bio/thank-you for the bio form, /webinar/thank-you for the webinar form).
-// That redirect is UX ONLY: /thank-you fires nothing, the other two fire
-// PageView only, and no tracking depends on reaching any of them. Do NOT use Typeform's
-// "redirect on completion" setting; the redirect lives here so the Lead is
-// guaranteed to go first.
+// POPUPS: after the Lead is dispatched, onSubmit closes the popup and sends
+// the top window to the form's thankYouPath (/bio/thank-you for the bio form,
+// /webinar/thank-you for the webinar form). That redirect is UX ONLY: both
+// fire PageView only, and no tracking depends on reaching either. Do NOT use
+// Typeform's "redirect on completion" setting on ANY form: on the popups the
+// redirect lives here so the Lead is guaranteed to go first, and on / it
+// would replace the ending screens the qualified / disqualified split runs on.
 
 import { createPopup, createWidget } from "@typeform/embed";
 import "@typeform/embed/build/css/popup.css";
@@ -38,9 +46,11 @@ import {
   EVENTS,
   HIDDEN_FIELDS,
   type ApplicationForm,
+  type CtaSource,
   type HiddenField,
 } from "@/config/tracking";
 import { getAttribution } from "./attribution";
+import { lastCta } from "./cta-source";
 import { googleAdsLeadConversion } from "./pixels";
 import { eventId, once } from "./track";
 
@@ -81,13 +91,24 @@ const popups: Partial<Record<ApplicationForm, { popup: Popup; eventId: string }>
  */
 const inlineEventIds: Partial<Record<ApplicationForm, string>> = {};
 
+/** / reports the last CTA clicked (else the form's fallback); popups are forced. */
+function ctaSourceFor(form: ApplicationForm): CtaSource {
+  const spec = APPLICATION_FORMS[form];
+  return form === "vsl" ? lastCta() ?? spec.ctaSource : spec.ctaSource;
+}
+
+/** The one event_id an INLINE embed uses for this page load (minted on first call). */
+export function applicationEventId(form: ApplicationForm): string {
+  return (inlineEventIds[form] ??= eventId());
+}
+
 export function buildHiddenFields(form: ApplicationForm, evId: string): Record<HiddenField, string> {
   const spec = APPLICATION_FORMS[form];
   const attr = getAttribution();
   const hidden: Record<HiddenField, string> = {
     lead_id: attr.lead_id,
     event_id: evId,
-    cta_source: spec.ctaSource,
+    cta_source: ctaSourceFor(form),
     utm_source: attr.utm_source,
     utm_medium: attr.utm_medium,
     utm_campaign: attr.utm_campaign,
@@ -117,10 +138,11 @@ function onSubmitted(
   form: ApplicationForm,
   applicationEventId: string,
   responseId: string | undefined,
-  close: (() => void) | null
+  /** Popup: closes it and navigates to thankYouPath. `false` (inline): stay put. */
+  close: (() => void) | false
 ): void {
   const spec = APPLICATION_FORMS[form];
-  const ctaSource = spec.ctaSource;
+  const ctaSource = ctaSourceFor(form);
   once(
     EVENTS.lead,
     { cta_source: ctaSource, response_id: responseId ?? "" },
@@ -139,7 +161,7 @@ function onSubmitted(
     console.log("[typeform] Lead fired with hidden-field event_id", applicationEventId);
   }
   // Only after the Lead has been dispatched. See CONFIRMATION_DELAY_MS.
-  goToConfirmation(close, spec.thankYouPath);
+  if (close) goToConfirmation(close, spec.thankYouPath);
 }
 
 /** Open the application form. Called ONLY from ApplyButton. */
@@ -188,13 +210,20 @@ export function openApplication(form: ApplicationForm): void {
 }
 
 /**
- * Mount the application form INLINE into `container` (/demo Step 2). Called
- * ONLY from components/demo/InlineApplication.tsx, which waits for the Meta
- * `_fbp` cookie first: the hidden fields are frozen into the iframe URL here,
- * and a first-time visitor has no `_fbp` until the pixel script has run.
+ * Mount the application form INLINE into `container` (Step 2 on /). Called
+ * ONLY from components/cream/TypeformApplication.tsx, which waits for the
+ * Meta `_fbp` cookie first: the hidden fields are frozen into the iframe URL
+ * here, and a first-time visitor has no `_fbp` until the pixel script has run.
+ *
+ * `onEndingButton` receives the `ref` of the ending whose button was clicked
+ * (undefined when Typeform sends none). The submit itself never navigates.
  * Returns the unmount.
  */
-export function mountInlineApplication(form: ApplicationForm, container: HTMLElement): () => void {
+export function mountInlineApplication(
+  form: ApplicationForm,
+  container: HTMLElement,
+  onEndingButton: (endingRef: string | undefined) => void
+): () => void {
   const spec = APPLICATION_FORMS[form];
   const formId = spec.typeformId;
   if (!formId) {
@@ -202,12 +231,11 @@ export function mountInlineApplication(form: ApplicationForm, container: HTMLEle
     return () => {};
   }
 
-  const applicationEventId = (inlineEventIds[form] ??= eventId());
-  const hidden = buildHiddenFields(form, applicationEventId);
-  const ctaSource = spec.ctaSource;
+  const evId = applicationEventId(form);
+  const hidden = buildHiddenFields(form, evId);
 
   if (DEBUG) {
-    console.log("[typeform] mounting inline form", { form, event_id: applicationEventId, hidden });
+    console.log("[typeform] mounting inline form", { form, event_id: evId, hidden });
   }
 
   try {
@@ -219,11 +247,19 @@ export function mountInlineApplication(form: ApplicationForm, container: HTMLEle
       inlineOnMobile: true,
       // Never pull the page down to the form on load.
       autoFocus: false,
+      // Sit inside the card: no Typeform chrome, the card shows through.
+      hideHeaders: true,
+      hideFooter: true,
+      opacity: 0,
       onStarted: () => {
-        once(EVENTS.applicationStart, { cta_source: ctaSource });
+        once(EVENTS.applicationStart, { cta_source: ctaSourceFor(form) });
       },
       onSubmit: ({ responseId }) => {
-        onSubmitted(form, applicationEventId, responseId, null);
+        onSubmitted(form, evId, responseId, false);
+      },
+      onEndingButtonClick: ({ ref }) => {
+        if (DEBUG) console.log("[typeform] ending button clicked", { ref });
+        onEndingButton(ref);
       },
     });
     return () => widget.unmount();

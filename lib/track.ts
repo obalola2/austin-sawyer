@@ -21,11 +21,12 @@ export { DEBUG };
  * GA4 standard twins. The Meta-named event is still sent to GA4 verbatim (so
  * reports match Events Manager and raph-lp / julia-lp); these aliases ALSO fire
  * so GA4's built-in reports (Views, Items) are populated. Same payload,
- * same event_id. Only the two names below have a standard GA4 counterpart.
+ * same event_id. Only the names below have a standard GA4 counterpart.
  */
 const GA4_STANDARD_ALIAS: Record<string, string> = {
   PageView: "page_view",
   ViewContent: "view_item",
+  Lead: "generate_lead",
 };
 
 export function eventId(): string {
@@ -35,10 +36,13 @@ export function eventId(): string {
   return `ev_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
+/** `ga4Only`: GA4 + dataLayer, nothing to Meta or TikTok (confirmed_view). */
+export type TrackOpts = { eventId?: string; ga4Only?: boolean };
+
 export function track(
   name: string,
   params: Record<string, unknown> = {},
-  opts: { eventId?: string } = {}
+  opts: TrackOpts = {}
 ): string {
   const id = opts.eventId ?? eventId();
   if (typeof window === "undefined") return id;
@@ -55,7 +59,7 @@ export function track(
   void _fbclidAt;
   const payload = { ...reportable, ...params, event_id: id };
 
-  if (typeof window.fbq === "function") {
+  if (!opts.ga4Only && typeof window.fbq === "function") {
     const verb = META_STANDARD_EVENTS.has(name) ? "track" : "trackCustom";
     window.fbq(verb, name, metaPayload, { eventID: id });
   }
@@ -67,7 +71,7 @@ export function track(
   }
 
   // TikTok, scaffolded OFF. Only reached when lib/pixels.ts booted ttq.
-  if (VENDORS.tiktok.enabled && window.ttq) {
+  if (!opts.ga4Only && VENDORS.tiktok.enabled && window.ttq) {
     window.ttq.track(name, params, { event_id: id });
   }
 
@@ -91,7 +95,7 @@ const fired = new Set<string>();
 export function once(
   name: string,
   params: Record<string, unknown> = {},
-  opts: { eventId?: string } = {}
+  opts: TrackOpts = {}
 ): string | null {
   if (fired.has(name)) return null;
   fired.add(name);
