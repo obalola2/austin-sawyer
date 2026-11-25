@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { BRAND } from "@/config/tracking";
+import { HOME } from "@/data/home";
 import { siteUrl } from "@/lib/site-url";
 
 const jakarta = Plus_Jakarta_Sans({
@@ -18,9 +19,10 @@ const inter = Inter({
   display: "swap",
 });
 
-const TITLE = `${BRAND} | Trading is hard when you're doing it alone`;
-const DESCRIPTION =
-  "We built a nationwide community around a rules-based trading system, so you have the structure, the tools, and the people to grow with. Watch how it works, then apply.";
+// Site-wide defaults, taken from the home page. Every other route sets its own
+// title; / also sets its canonical (app/page.tsx).
+const TITLE = `${BRAND} | ${HOME.meta.title}`;
+const DESCRIPTION = HOME.meta.description;
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),

@@ -1,11 +1,18 @@
-/* ── /demo, /demo/thank-you, /disclosures: the cream theme ─────────────────
-   Its OWN light theme. Everything is scoped under .demo (components/demo/
-   DemoTheme.tsx) and uses the --d-* tokens below; none of the site's dark
-   tokens from app/globals.css are read here. Mobile first. */
+/* ── the cream theme: /, /confirmed, /terms, /privacy, /disclosures ────────
+   Its OWN light theme. Everything is scoped under .demo (components/cream/
+   CreamTheme.tsx) and uses the --d-* tokens below; none of the dark tokens
+   from app/globals.css are read here. Mobile first. */
 
 html:has(.demo) {
   color-scheme: light;
   background: #f6f3ec;
+  /* Every Apply button is an in-page link to #apply. */
+  scroll-behavior: smooth;
+}
+@media (prefers-reduced-motion: reduce) {
+  html:has(.demo) {
+    scroll-behavior: auto;
+  }
 }
 body:has(.demo) {
   background: #f6f3ec;
@@ -224,9 +231,12 @@ body:has(.demo) {
   margin-top: 22px;
   text-align: left;
 }
+.d-step,
+.d-step--apply {
+  scroll-margin-top: 12px;
+}
 .d-step--apply {
   margin-top: 40px;
-  scroll-margin-top: 12px;
 }
 .d-stepbar {
   display: flex;
@@ -374,16 +384,24 @@ body:has(.demo) {
     padding: 16px;
   }
 }
+/* The embed fills this box. Phones: most of the screen, so a question and
+   its answers fit without scrolling inside the frame. */
 .d-form {
-  height: 520px;
+  height: clamp(520px, calc(100svh - 120px), 700px);
   border-radius: var(--d-radius);
   background: var(--d-panel);
   overflow: hidden;
 }
 @media (min-width: 768px) {
   .d-form {
-    height: 500px;
+    height: 560px;
   }
+}
+.d-form--frame iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
 }
 .d-form--unset {
   display: grid;
@@ -649,7 +667,6 @@ body:has(.demo) {
   color: #fff;
 }
 .d-band .d-h2 em {
-  display: inline;
   color: var(--d-gold-soft);
 }
 @media (min-width: 768px) {
@@ -690,6 +707,568 @@ body:has(.demo) {
   margin-top: 22px;
   font-size: 11px;
   color: rgba(246, 243, 236, 0.5);
+}
+
+/* ── the home page (app/page.tsx) ───────────────────────────────────────── */
+.d-hero-sub {
+  max-width: 34rem;
+  margin: 12px auto 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--d-muted);
+}
+@media (min-width: 640px) {
+  .d-hero-sub {
+    font-size: 15px;
+  }
+}
+
+/* A CTA with the offer line under it. */
+.d-cta {
+  margin-top: 32px;
+}
+.d-step .d-cta {
+  margin-top: 20px;
+  text-align: center;
+}
+.d-cta-line {
+  margin-top: 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--d-muted);
+}
+@media (max-width: 479px) {
+  .d-cta .d-btn {
+    width: 100%;
+  }
+}
+
+/* A section that follows a dark band needs no top rule. */
+.d-section--flush {
+  border-top: 0;
+}
+
+/* Card grids. */
+.d-cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin: 32px 0 0;
+  padding: 0;
+  list-style: none;
+}
+@media (min-width: 640px) {
+  .d-cards--2,
+  .d-cards--4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 768px) {
+  .d-cards--3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-width: 900px) {
+  .d-cards--4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.d-card {
+  padding: 20px 20px 22px;
+  border: 1px solid var(--d-line);
+  border-radius: var(--d-radius);
+  background: var(--d-panel);
+}
+.d-section--band .d-card {
+  background: #fff;
+}
+.d-card h3 {
+  font-family: var(--d-serif);
+  font-weight: 600;
+  font-size: 1.125rem;
+  line-height: 1.3;
+  color: var(--d-ink);
+}
+.d-card p,
+.d-card li {
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: #3f453f;
+}
+.d-card p {
+  margin-top: 8px;
+}
+.d-card-number {
+  display: block;
+  margin-bottom: 10px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  color: var(--d-gold);
+}
+
+/* 01: the italic green pull line. */
+.d-pull {
+  max-width: 38rem;
+  margin-top: 32px;
+  padding-left: 18px;
+  border-left: 2px solid var(--d-gold);
+  font-family: var(--d-serif);
+  font-style: italic;
+  font-weight: 600;
+  font-size: 1.1875rem;
+  line-height: 1.45;
+  color: var(--d-green);
+}
+@media (min-width: 768px) {
+  .d-pull {
+    font-size: 1.375rem;
+  }
+}
+
+/* 02: the media strip. Native scroll-snap, no script. */
+.d-carousel {
+  margin-top: 32px;
+}
+.d-carousel-track {
+  display: flex;
+  gap: 12px;
+  margin: 0;
+  padding: 0 0 10px;
+  list-style: none;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+.d-carousel-track > li {
+  flex: 0 0 82%;
+  scroll-snap-align: start;
+}
+@media (min-width: 768px) {
+  .d-carousel-track > li {
+    flex-basis: 420px;
+  }
+}
+.d-carousel figure {
+  margin: 0;
+}
+.d-carousel img,
+.d-carousel video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--d-radius);
+  background: var(--d-line);
+}
+.d-carousel figcaption {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--d-muted);
+}
+.d-carousel-hint {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  color: var(--d-green);
+}
+.d-close {
+  max-width: 36rem;
+  margin-top: 28px;
+  font-family: var(--d-serif);
+  font-size: 1.125rem;
+  line-height: 1.5;
+  color: var(--d-ink);
+}
+.d-close strong {
+  font-weight: 600;
+}
+
+/* 03: the Harvest Method, on the dark band. */
+.d-harvest-art {
+  display: block;
+  width: 100%;
+  max-width: 600px;
+  height: auto;
+  margin: 36px auto 0;
+  color: var(--d-gold-soft);
+}
+.d-harvest-art text {
+  font-family: var(--d-sans);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+}
+.d-band .d-cards {
+  margin-top: 36px;
+}
+.d-band .d-card {
+  border-color: rgba(246, 243, 236, 0.14);
+  background: rgba(246, 243, 236, 0.04);
+}
+.d-band .d-card h3 {
+  color: #fff;
+}
+.d-band .d-card p {
+  color: var(--d-on-green-muted);
+}
+.d-band .d-card-number {
+  color: var(--d-gold-soft);
+}
+
+/* 05: students. */
+.d-student {
+  padding: 0 0 18px;
+  overflow: hidden;
+}
+.d-student-video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  background: var(--d-green-dark) center / cover no-repeat;
+}
+.d-student-poster {
+  display: grid;
+  place-items: center;
+  border: 0;
+  cursor: pointer;
+}
+.d-student-play {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  padding-left: 3px;
+  border-radius: 999px;
+  background: var(--d-gold);
+  color: #fff;
+}
+.d-student blockquote {
+  margin: 16px 18px 0;
+  font-family: var(--d-serif);
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--d-ink);
+}
+.d-student .d-student-who {
+  margin: 12px 18px 0;
+  font-size: 12px;
+  color: var(--d-muted);
+}
+.d-student-who b {
+  color: var(--d-ink);
+  font-weight: 600;
+}
+.d-student-who svg {
+  display: inline;
+  width: 11px;
+  height: 11px;
+  vertical-align: -1px;
+}
+.d-fine {
+  margin-top: 20px;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--d-muted);
+}
+
+/* 06: mentor. Photo + quote block beside the story. */
+.d-mentor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
+  margin-top: 16px;
+}
+@media (min-width: 768px) {
+  .d-mentor {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+    gap: 48px;
+    align-items: start;
+  }
+}
+.d-mentor-aside img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--d-radius) var(--d-radius) 0 0;
+}
+.d-quote {
+  margin: 0;
+  padding: 24px 22px;
+  border-radius: var(--d-radius);
+  background: var(--d-green);
+  color: var(--d-on-green);
+}
+.d-mentor-aside img + .d-quote {
+  border-radius: 0 0 var(--d-radius) var(--d-radius);
+}
+.d-quote blockquote {
+  margin: 0;
+  font-family: var(--d-serif);
+  font-style: italic;
+  font-size: 1.1875rem;
+  line-height: 1.45;
+}
+.d-quote figcaption {
+  margin-top: 16px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  color: var(--d-gold-soft);
+}
+.d-mentor-story .d-h2 {
+  margin-top: 0;
+}
+.d-mentor-story p {
+  margin-top: 16px;
+  max-width: 36rem;
+  font-size: 15px;
+  line-height: 1.7;
+  color: #3f453f;
+}
+.d-mentor-story strong {
+  font-weight: 600;
+  color: var(--d-ink);
+}
+.d-mentor-story .d-signature {
+  margin-top: 28px;
+  padding-top: 18px;
+  border-top: 1px solid var(--d-line);
+  font-size: 12.5px;
+  color: var(--d-muted);
+}
+.d-signature b {
+  display: block;
+  font-family: var(--d-serif);
+  font-weight: 600;
+  font-size: 1.125rem;
+  color: var(--d-ink);
+}
+
+/* The team. */
+.d-team .d-card {
+  padding: 0 0 18px;
+  overflow: hidden;
+}
+.d-team img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+.d-team h3,
+.d-team p {
+  margin-inline: 16px;
+}
+.d-team h3 {
+  margin-top: 14px;
+}
+.d-team .d-team-role {
+  margin-top: 2px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--d-green);
+}
+
+/* 07: the two fit cards. The second heading is gold. */
+.d-fit ul {
+  margin: 12px 0 0;
+  padding-left: 1.15rem;
+  list-style: disc;
+}
+.d-fit li + li {
+  margin-top: 6px;
+}
+.d-fit li::marker {
+  color: var(--d-green);
+}
+.d-fit[data-tone="no"] h3,
+.d-fit[data-tone="no"] li::marker {
+  color: var(--d-gold);
+}
+
+/* FAQ: three across from 900px. */
+.d-faq {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px 36px;
+  margin: 32px 0 0;
+}
+@media (min-width: 640px) {
+  .d-faq {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 900px) {
+  .d-faq {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.d-faq > div {
+  padding-top: 16px;
+  border-top: 1px solid var(--d-line);
+}
+.d-faq dt {
+  font-family: var(--d-serif);
+  font-weight: 600;
+  font-size: 1.0625rem;
+  line-height: 1.35;
+  color: var(--d-ink);
+}
+.d-faq dd {
+  margin: 8px 0 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: #3f453f;
+}
+
+/* ── /confirmed ─────────────────────────────────────────────────────────── */
+.d-confirm-head {
+  padding-block: 40px 44px;
+  background: var(--d-green);
+  color: var(--d-on-green);
+}
+.d-confirm-head .d-wordmark {
+  color: var(--d-on-green);
+}
+.d-confirm-head .d-wordmark span,
+.d-confirm-head .d-label {
+  color: var(--d-gold-soft);
+}
+.d-confirm-head :focus-visible {
+  outline-color: var(--d-gold-soft);
+}
+.d-confirm-head .d-label {
+  margin-top: 36px;
+}
+.d-confirm-head .d-h1 {
+  margin-top: 10px;
+  color: #fff;
+  font-size: 1.75rem;
+}
+@media (min-width: 768px) {
+  .d-confirm-head {
+    padding-block: 48px 60px;
+  }
+  .d-confirm-head .d-h1 {
+    font-size: 2.25rem;
+  }
+}
+.d-confirm-head .d-confirm-sub {
+  max-width: 34rem;
+  margin-top: 12px;
+  font-family: var(--d-serif);
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  color: var(--d-on-green-muted);
+}
+.d-confirm {
+  padding-block: 44px 72px;
+}
+.d-confirm > .d-wrap > section + section {
+  margin-top: 48px;
+}
+.d-confirm h2 {
+  font-family: var(--d-serif);
+  font-weight: 600;
+  font-size: 1.375rem;
+  line-height: 1.25;
+  color: var(--d-ink);
+}
+.d-steps {
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.d-steps > li {
+  position: relative;
+  padding: 0 0 22px 46px;
+  counter-increment: step;
+}
+.d-steps > li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  background: var(--d-green);
+  color: var(--d-on-green);
+  font-size: 13px;
+  font-weight: 600;
+}
+/* The line that joins one number to the next. */
+.d-steps > li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: 14.5px;
+  top: 36px;
+  bottom: 4px;
+  width: 1px;
+  background: var(--d-line);
+}
+.d-steps h3 {
+  padding-top: 4px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--d-ink);
+}
+.d-steps p,
+.d-steps ul {
+  margin-top: 6px;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: #3f453f;
+}
+.d-steps ul,
+.d-checklist {
+  padding-left: 1.15rem;
+  list-style: disc;
+}
+.d-steps ul li::marker,
+.d-checklist li::marker {
+  color: var(--d-green);
+}
+.d-checklist {
+  margin: 16px 0 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #3f453f;
+}
+.d-checklist li + li {
+  margin-top: 8px;
+}
+.d-checklist a,
+.d-legal > .d-wrap a {
+  color: var(--d-green);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.d-confirm .d-factsheet {
+  margin-top: 0;
+}
+.d-confirm .d-faq {
+  margin-top: 20px;
+}
+@media (min-width: 900px) {
+  .d-confirm .d-faq {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 /* ── K. footer ──────────────────────────────────────────────────────────── */
@@ -747,7 +1326,7 @@ body:has(.demo) {
   color: var(--d-ink);
 }
 
-/* ── mobile sticky bar (components/demo/DemoStickyBar.tsx) ──────────────── */
+/* ── mobile sticky bar (components/cream/StickyBar.tsx) ──────────────── */
 .d-sticky {
   position: fixed;
   inset: auto 0 0 0;
@@ -783,54 +1362,7 @@ body:has(.demo) {
   }
 }
 
-/* ── /demo/thank-you ────────────────────────────────────────────────────── */
-.d-ty {
-  padding-block: 40px 72px;
-  text-align: center;
-}
-.d-ty-mark {
-  display: grid;
-  place-items: center;
-  width: 52px;
-  height: 52px;
-  margin: 36px auto 0;
-  border: 1px solid var(--d-line);
-  border-radius: 999px;
-  background: var(--d-panel);
-  color: var(--d-green);
-}
-.d-ty .d-h1 {
-  margin-top: 22px;
-}
-.d-ty-next {
-  max-width: 34rem;
-  margin: 14px auto 0;
-  font-family: var(--d-serif);
-  font-size: 1.0625rem;
-  color: #3f453f;
-}
-.d-calendar {
-  margin-top: 36px;
-  border: 1px solid var(--d-line);
-  border-radius: var(--d-radius);
-  background: #fff;
-  overflow: hidden;
-}
-.d-calendar iframe {
-  display: block;
-  width: 100%;
-  height: 720px;
-  border: 0;
-}
-.d-calendar-alt {
-  margin-top: 10px;
-  font-size: 12px;
-  color: var(--d-muted);
-}
-.d-calendar-alt a {
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
+/* ── the factsheet card (/confirmed, only when FACTSHEET_PUBLIC is on) ──── */
 .d-factsheet {
   margin-top: 44px;
   padding: 26px 22px 24px;
@@ -869,7 +1401,7 @@ body:has(.demo) {
   }
 }
 
-/* ── /disclosures ───────────────────────────────────────────────────────── */
+/* ── /terms, /privacy, /disclosures ─────────────────────────────────────── */
 .d-legal {
   padding-block: 36px 72px;
 }
@@ -894,6 +1426,14 @@ body:has(.demo) {
 }
 .d-legal section {
   margin-top: 34px;
+}
+/* A paragraph outside any section (the opening line on /terms). */
+.d-legal-updated + p:not([class]) {
+  margin-top: 26px;
+  max-width: 44rem;
+  font-size: 14px;
+  line-height: 1.7;
+  color: #3f453f;
 }
 .d-legal section h2 {
   font-family: var(--d-serif);
@@ -920,9 +1460,4 @@ body:has(.demo) {
 .d-legal-back {
   margin-top: 40px;
   font-size: 13px;
-}
-.d-legal-back a {
-  color: var(--d-green);
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }

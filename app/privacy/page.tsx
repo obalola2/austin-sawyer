@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import LegalPage from "@/components/LegalPage";
 import { LEGAL_ENTITY, SUPPORT_EMAIL } from "@/config/tracking";
 
@@ -8,6 +8,8 @@ export const metadata: Metadata = {
   title: "Privacy Policy | QuantFarming",
   robots: { index: false, follow: false },
 };
+
+export const viewport: Viewport = { themeColor: "#F6F3EC", width: "device-width", initialScale: 1 };
 
 export default function PrivacyPage() {
   return (
