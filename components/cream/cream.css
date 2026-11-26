@@ -1,4 +1,4 @@
-/* ── the cream theme: /, /confirmed, /terms, /privacy, /disclosures ────────
+/* ── the cream theme: /, /confirmed, /thank-you and the legal pages ────────
    Its OWN light theme. Everything is scoped under .demo (components/cream/
    CreamTheme.tsx) and uses the --d-* tokens below; none of the dark tokens
    from app/globals.css are read here. Mobile first. */
@@ -1187,6 +1187,84 @@ body:has(.demo) {
 }
 .d-confirm > .d-wrap > section + section {
   margin-top: 48px;
+}
+/* The three-step strip (/confirmed): flush under the header band, gold
+   numerals, serif headings. Stacked on phones, three columns from 768px. */
+.d-confirm:has(> .d-strip) {
+  padding-top: 0;
+}
+.d-strip {
+  border-bottom: 1px solid var(--d-line);
+  background: var(--d-panel);
+}
+.d-strip ol {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.d-strip li {
+  padding-block: 22px;
+}
+.d-strip li + li {
+  border-top: 1px solid var(--d-line);
+}
+.d-strip-number {
+  display: block;
+  font-family: var(--d-serif);
+  font-weight: 600;
+  font-size: 1.5rem;
+  line-height: 1;
+  color: var(--d-gold);
+}
+.d-confirm .d-strip h2 {
+  margin-top: 10px;
+  font-size: 1.125rem;
+}
+.d-strip h2 a {
+  color: var(--d-green);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.d-strip p {
+  margin-top: 6px;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: #3f453f;
+}
+@media (min-width: 768px) {
+  .d-strip ol {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .d-strip li {
+    padding: 30px 28px 32px;
+  }
+  .d-strip li:first-child {
+    padding-left: 0;
+  }
+  .d-strip li:last-child {
+    padding-right: 0;
+  }
+  .d-strip li + li {
+    border-top: 0;
+    border-left: 1px solid var(--d-line);
+  }
+}
+.d-confirm-body {
+  padding-top: 44px;
+}
+/* The one line above the footer. */
+.d-confirm-closing {
+  margin-top: 56px;
+  padding-top: 28px;
+  border-top: 1px solid var(--d-line);
+  font-family: var(--d-serif);
+  font-style: italic;
+  font-size: 1.1875rem;
+  line-height: 1.45;
+  color: var(--d-green);
 }
 .d-confirm h2 {
   font-family: var(--d-serif);

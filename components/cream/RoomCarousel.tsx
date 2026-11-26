@@ -17,7 +17,14 @@ export default function RoomCarousel({ media, swipeLabel }: { media: RoomMedia[]
               {m.kind === "video" ? (
                 <video src={m.src} poster={m.poster} controls playsInline preload="none" aria-label={m.alt} />
               ) : (
-                <Image src={m.src} alt={m.alt} width={m.width} height={m.height} sizes="(min-width: 768px) 420px, 80vw" />
+                <Image
+                  src={m.src}
+                  alt={m.alt}
+                  width={m.width}
+                  height={m.height}
+                  sizes="(min-width: 768px) 420px, 82vw"
+                  style={m.focusY === undefined ? undefined : { objectPosition: `center ${m.focusY}%` }}
+                />
               )}
               <figcaption>{m.caption}</figcaption>
             </figure>

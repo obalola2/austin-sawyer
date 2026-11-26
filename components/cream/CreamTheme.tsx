@@ -1,10 +1,10 @@
 import { Source_Serif_4 } from "next/font/google";
 import "./cream.css";
 
-// The cream theme: /, /confirmed, /terms, /privacy and /disclosures. It is its
-// OWN light theme: every colour comes from the --d-* tokens in cream.css,
-// scoped to the .demo wrapper, and none of the dark tokens in app/globals.css
-// (still used by /bio, /webinar and /thank-you) are read. Source Serif 4 is
+// The cream theme: /, /confirmed, /thank-you, /terms, /privacy and
+// /disclosures. It is its OWN light theme: every colour comes from the --d-*
+// tokens in cream.css, scoped to the .demo wrapper, and none of the dark
+// tokens in app/globals.css (still used by /bio) are read. Source Serif 4 is
 // loaded here, so only these routes pay for it; Inter comes from the root
 // layout.
 const serif = Source_Serif_4({

@@ -1,4 +1,4 @@
-// Typeform INLINE widget (/) and POPUP (/bio, /webinar), both with
+// Typeform INLINE widget (/) and POPUP (/bio), both with
 // hidden-field attribution.
 //
 // All hidden fields in config/tracking.ts HIDDEN_FIELDS must exist on the form
@@ -10,14 +10,13 @@
 // server only when event_name AND event_id match, so the popup is built once
 // and reopened and never rebuilt with a new id.
 //
-// THREE FORMS, one module: APPLICATION_FORMS in config/tracking.ts names the
-// Typeform id, the cta_source and (for /bio and /webinar) the forced
-// landing_path. A page uses exactly one form. The webinar form also fires
-// its custom submitEvent (WebinarRegistration) next to the Lead, same id.
+// TWO FORMS, one module: APPLICATION_FORMS in config/tracking.ts names the
+// Typeform id, the cta_source and (for /bio) the forced landing_path. A page
+// uses exactly one form.
 //
 // / embeds its form inline in the Step 2 card (mountInlineApplication): same
 // hidden fields, same one-id-per-page-load rule. Three differences from the
-// popups:
+// popup:
 //   · application_start fires on Typeform's "submission start" (first
 //     interaction) instead of onReady: an inline form is ready on page load,
 //     and that would make application_start equal PageView.
@@ -29,13 +28,13 @@
 //   · cta_source is the first CTA clicked on the page, not a forced constant
 //     (lib/cta-source.ts, lib/application-params.ts).
 //
-// POPUPS: after the Lead is dispatched, onSubmit closes the popup and sends
-// the top window to the form's thankYouPath (/bio/thank-you for the bio form,
-// /webinar/thank-you for the webinar form). That redirect is UX ONLY: both
-// fire PageView only, and no tracking depends on reaching either. Do NOT use
-// Typeform's "redirect on completion" setting on ANY form: on the popups the
-// redirect lives here so the Lead is guaranteed to go first, and on / it
-// would replace the ending screens the qualified / disqualified split runs on.
+// POPUP: after the Lead is dispatched, onSubmit closes the popup and sends
+// the top window to the form's thankYouPath (/bio/thank-you for the bio
+// form). That redirect is UX ONLY: the page fires PageView only, and no
+// tracking depends on reaching it. Do NOT use Typeform's "redirect on
+// completion" setting on ANY form: on the popup the redirect lives here so
+// the Lead is guaranteed to go first, and on / it would replace the ending
+// screens the qualified / disqualified split runs on.
 
 import { createPopup, createWidget } from "@typeform/embed";
 import "@typeform/embed/build/css/popup.css";
@@ -100,14 +99,6 @@ function onSubmitted(
     { cta_source: ctaSource, response_id: responseId ?? "" },
     { eventId: applicationEventId }
   );
-  // The form's own custom event (webinar: WebinarRegistration), SAME id.
-  if (spec.submitEvent) {
-    once(
-      spec.submitEvent,
-      { cta_source: ctaSource, response_id: responseId ?? "" },
-      { eventId: applicationEventId }
-    );
-  }
   googleAdsLeadConversion(applicationEventId); // no-op while Google Ads is OFF
   if (DEBUG) {
     console.log("[typeform] Lead fired with hidden-field event_id", applicationEventId);

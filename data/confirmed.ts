@@ -9,6 +9,7 @@
  */
 
 export type ConfirmedFaq = { q: string; a: string | null };
+export type ConfirmedStep = { number: string; title: string; body: string; href: string | null };
 
 export const CONFIRMED = {
   header: {
@@ -16,6 +17,31 @@ export const CONFIRMED = {
     heading: "Your call is booked.",
     sub: "Check your email and texts for the calendar invite. A member of the QuantFarming team will call you at that time.",
   },
+
+  /**
+   * The three-step strip under the header band. A step with `href` has its
+   * heading linked (step 2 goes back to the video on /).
+   */
+  steps: [
+    {
+      number: "01",
+      title: "Add it to your calendar",
+      body: "The invite is in your inbox and texts. Accept it so the time is blocked.",
+      href: null,
+    },
+    {
+      number: "02",
+      title: "Rewatch the training",
+      body: "Ten minutes before the call, so the Harvest Method is fresh.",
+      href: "/#step1",
+    },
+    {
+      number: "03",
+      title: "Show up ready",
+      body: "Quiet room, laptop if you have one, and your questions written down.",
+      href: null,
+    },
+  ] as ConfirmedStep[],
 
   /** The plain card shown unless NEXT_PUBLIC_ICLOSED_CONFIRMATION_EMBED is "true". */
   invite: {
@@ -79,4 +105,7 @@ export const CONFIRMED = {
       },
     ] as ConfirmedFaq[],
   },
+
+  /** The one line above the footer. Null: not rendered. */
+  closing: "Looking forward to it. Nobody here learns alone." as string | null,
 };

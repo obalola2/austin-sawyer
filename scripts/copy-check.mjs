@@ -6,12 +6,8 @@
 //
 //   all data files     no em dash, none of the draft's placeholder markers
 //   home, confirmed,   no square bracket at all. These files model pending
-//   offer              copy as null (the page does not render it), so a
+//   thankyou, offer    copy as null (the page does not render it), so a
 //                      bracket means a placeholder was pasted in as text.
-//
-// data/webinar.ts keeps its own [UPPER CASE] markers for unknowns (that page
-// is noindex and its tests assert them); only the exact markers below, as
-// Shah's draft spelled them, and the em dash are refused there.
 import { readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -28,7 +24,7 @@ const MARKERS = [
 ];
 const EM_DASH = "—";
 /** Files whose pending copy is null, so no bracket may appear in any string. */
-const NO_BRACKETS = new Set(["home.ts", "confirmed.ts", "offer.ts"]);
+const NO_BRACKETS = new Set(["home.ts", "confirmed.ts", "thankyou.ts", "offer.ts"]);
 
 const dir = resolve(process.cwd(), "data");
 const problems = [];

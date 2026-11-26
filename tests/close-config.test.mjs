@@ -20,15 +20,15 @@ import {
 } from "../config/tracking.ts";
 
 describe("application forms", () => {
-  it("three forms: vsl, bio, webinar", () => {
-    assert.deepEqual(Object.keys(APPLICATION_FORMS), ["vsl", "bio", "webinar"]);
+  it("two forms: vsl, bio (the webinar form is retired)", () => {
+    assert.deepEqual(Object.keys(APPLICATION_FORMS), ["vsl", "bio"]);
+    assert.doesNotMatch(JSON.stringify(APPLICATION_FORMS), /webinar/i);
   });
   it("vsl (the inline form on /): the main env id, cta_source falls back to direct, first-touch landing_path", () => {
     const f = APPLICATION_FORMS.vsl;
     assert.equal(f.envKey, "NEXT_PUBLIC_TYPEFORM_ID");
     assert.equal(f.ctaSource, "direct");
     assert.equal(f.landingPath, null);
-    assert.equal(f.submitEvent, null);
   });
   it("the home CTAs, the provider switch and the 16 hidden fields", () => {
     assert.deepEqual([...HOME_CTA_SOURCES], ["step1", "room", "included", "selective", "faq", "closer", "sticky"]);
@@ -55,19 +55,6 @@ describe("application forms", () => {
   it("cta_click goes to Meta as the custom event CtaClick", () => {
     assert.deepEqual(META_EVENT_NAME, { cta_click: "CtaClick" });
     assert.equal(META_STANDARD_EVENTS.has("CtaClick"), false);
-  });
-  it("webinar: cta_source webinar, landing_path /webinar, its own thank-you, WebinarRegistration on submit", () => {
-    const f = APPLICATION_FORMS.webinar;
-    assert.equal(f.envKey, "NEXT_PUBLIC_TYPEFORM_ID_WEBINAR");
-    assert.equal(f.ctaSource, "webinar");
-    assert.equal(f.landingPath, "/webinar");
-    assert.equal(f.thankYouPath, "/webinar/thank-you");
-    assert.equal(f.submitEvent, "WebinarRegistration");
-    assert.equal(META_STANDARD_EVENTS.has(f.submitEvent), false, "custom, sent with trackCustom");
-  });
-  it("only the webinar form fires an extra submit event", () => {
-    assert.equal(APPLICATION_FORMS.vsl.submitEvent, null);
-    assert.equal(APPLICATION_FORMS.bio.submitEvent, null);
   });
 });
 

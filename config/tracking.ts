@@ -27,8 +27,6 @@ export const VENDORS = {
   typeformId: process.env.NEXT_PUBLIC_TYPEFORM_ID ?? "",
   /** The /bio form. A SEPARATE Typeform with the same 16 hidden fields. */
   typeformIdBio: process.env.NEXT_PUBLIC_TYPEFORM_ID_BIO ?? "",
-  /** The /webinar registration form. A THIRD Typeform, same 16 hidden fields. */
-  typeformIdWebinar: process.env.NEXT_PUBLIC_TYPEFORM_ID_WEBINAR ?? "",
   /**
    * The `ref` of the QUALIFIED ending on the application form. The inline
    * embed sends the visitor to /confirmed when that ending's button is
@@ -43,9 +41,6 @@ export const VENDORS = {
   iclosedConfirmationEmbed: process.env.NEXT_PUBLIC_ICLOSED_CONFIRMATION_EMBED === "true",
   vidalyticsEmbedId: process.env.NEXT_PUBLIC_VIDALYTICS_ID ?? "",
   vidalyticsAccountId: process.env.NEXT_PUBLIC_VIDALYTICS_ACCOUNT_ID ?? "",
-  /** The /webinar hero video. Its own embed snippet; set BOTH or NEITHER. */
-  vidalyticsWebinarEmbedId: process.env.NEXT_PUBLIC_VIDALYTICS_WEBINAR_ID ?? "",
-  vidalyticsWebinarAccountId: process.env.NEXT_PUBLIC_VIDALYTICS_WEBINAR_ACCOUNT_ID ?? "",
   /** Scaffolded, OFF. Flip `enabled` AND set the id to go live. */
   tiktok: {
     enabled: false,
@@ -75,12 +70,6 @@ export const EVENTS = {
   ctaClick: "cta_click",
   applicationStart: "application_start",
   lead: "Lead",
-  /**
-   * Custom, browser only. Fired from the webinar popup's onSubmit right after
-   * the Lead, with the SAME event_id, so webinar sign-ups can be told apart
-   * from applications in Events Manager and GA4.
-   */
-  webinarRegistration: "WebinarRegistration",
   /**
    * Custom, SERVER only (CAPI). Sent by the Typeform webhook when a submission
    * landed on the qualified ending, and by the iClosed webhook on "Contact
@@ -156,7 +145,7 @@ export const HOME_CTA_SOURCES = ["step1", "room", "included", "selective", "faq"
 export type HomeCtaSource = (typeof HOME_CTA_SOURCES)[number];
 
 /** Closed union: a typo here would open an unwatched bucket in reporting. */
-export type CtaSource = HomeCtaSource | "direct" | "ig_bio" | "webinar";
+export type CtaSource = HomeCtaSource | "direct" | "ig_bio";
 
 /**
  * Which control on the page was clicked. Rides on cta_click as `cta_button`
@@ -176,18 +165,16 @@ export const APPLICATION_PROVIDER = "iclosed" as "typeform" | "iclosed";
 
 /**
  * One entry per Typeform. A page uses exactly one of these (/ embeds its form
- * inline, /bio and /webinar open a popup, see lib/typeform.ts); the webhook
- * accepts submissions from every one with a configured id and skips the rest.
+ * inline, /bio opens a popup, see lib/typeform.ts); the webhook accepts
+ * submissions from every one with a configured id and skips the rest.
  *
- * `ctaSource` is the hidden field's value. On /bio and /webinar it is FORCED;
+ * `ctaSource` is the hidden field's value. On /bio it is FORCED;
  * on / it is only the fallback ("direct") and the last CTA clicked before the
  * form mounted wins. `landingPath` (when set) overrides the captured
  * first-touch landing_path, so a /bio applicant is attributed to /bio even if
  * the visitor first landed on / weeks ago. `thankYouPath` is where a POPUP's
  * onSubmit sends the visitor AFTER the browser Lead has fired (UX only, see
  * lib/typeform.ts); the inline form on / never redirects on submit.
- * `submitEvent` (when set) is one extra CUSTOM browser event fired with the
- * Lead on submit, sharing its event_id.
  */
 export const APPLICATION_FORMS = {
   vsl: {
@@ -196,7 +183,6 @@ export const APPLICATION_FORMS = {
     ctaSource: "direct",
     landingPath: null,
     thankYouPath: "/thank-you",
-    submitEvent: null,
   },
   bio: {
     typeformId: VENDORS.typeformIdBio,
@@ -204,15 +190,6 @@ export const APPLICATION_FORMS = {
     ctaSource: "ig_bio",
     landingPath: "/bio",
     thankYouPath: "/bio/thank-you",
-    submitEvent: null,
-  },
-  webinar: {
-    typeformId: VENDORS.typeformIdWebinar,
-    envKey: "NEXT_PUBLIC_TYPEFORM_ID_WEBINAR",
-    ctaSource: "webinar",
-    landingPath: "/webinar",
-    thankYouPath: "/webinar/thank-you",
-    submitEvent: EVENTS.webinarRegistration,
   },
 } as const satisfies Record<
   string,
@@ -222,7 +199,6 @@ export const APPLICATION_FORMS = {
     ctaSource: CtaSource;
     landingPath: string | null;
     thankYouPath: string;
-    submitEvent: string | null;
   }
 >;
 

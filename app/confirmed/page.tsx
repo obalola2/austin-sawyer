@@ -11,7 +11,9 @@ import { HOME } from "@/data/home";
 // /confirmed (also served at /demo/confirmed, a rewrite in next.config.ts):
 // where iClosed redirects an applicant right after they book their call. ALL
 // copy is in data/confirmed.ts (the four call bullets are data/home.ts
-// step2.bullets).
+// step2.bullets). Top to bottom: header band · the three-step strip · invite
+// card · what happens on the call · before the call · factsheet (flagged) ·
+// FAQ · the closing line · footer.
 //
 // The redirect's query string carries the invitee's name, email and phone
 // next to our own params. components/cream/ConfirmedTracking.tsx reads
@@ -38,7 +40,7 @@ export const viewport: Viewport = {
 };
 
 export default function ConfirmedPage() {
-  const { header, invite, embedTitle, call, before, factsheet, faq } = CONFIRMED;
+  const { header, steps, invite, embedTitle, call, before, factsheet, faq, closing } = CONFIRMED;
   const showFactsheet = process.env.FACTSHEET_PUBLIC === "true";
   const faqItems = faq.items.filter((i) => i.a !== null);
 
@@ -54,7 +56,23 @@ export default function ConfirmedPage() {
       </header>
 
       <main className="d-confirm">
-        <div className="d-wrap d-wrap--hero">
+        <section data-section="steps" className="d-strip" aria-label="Before your call, in three steps">
+          <div className="d-wrap d-wrap--hero">
+            <ol>
+              {steps.map((s) => (
+                <li key={s.number}>
+                  <span className="d-strip-number" aria-hidden="true">
+                    {s.number}
+                  </span>
+                  <h2>{s.href ? <Link href={s.href}>{s.title}</Link> : s.title}</h2>
+                  <p>{s.body}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+
+        <div className="d-wrap d-wrap--hero d-confirm-body">
           <section data-section="invite" aria-label={invite.heading}>
             <ConfirmedTracking embedTitle={embedTitle}>
               <div className="d-invite">
@@ -118,6 +136,12 @@ export default function ConfirmedPage() {
                 ))}
               </dl>
             </section>
+          ) : null}
+
+          {closing ? (
+            <p data-closing="" className="d-confirm-closing">
+              {closing}
+            </p>
           ) : null}
         </div>
       </main>

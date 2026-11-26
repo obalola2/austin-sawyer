@@ -5,14 +5,14 @@
 // dead CTA renders identically to a live one.
 //
 // Variants: `primary` is the full-width VSL CTA with its microcopy (/), `pill`
-// the solid hero pill and `outline` the hairline nav pill (/bio, /webinar).
+// the solid hero pill and `outline` the hairline nav pill (/bio).
 // `button` names WHICH control was clicked; it rides on cta_click as
 // `cta_button` and nowhere else. cta_source and the hidden fields come from
 // the form, never from the button.
 //
 // `unsetNotice`: when the form's Typeform id env is unset, a click shows this
-// text in a small toast instead of doing nothing visible (/webinar before
-// registration opens). cta_click still fires; no popup is built.
+// text in a small toast instead of doing nothing visible. cta_click still
+// fires; no popup is built.
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";

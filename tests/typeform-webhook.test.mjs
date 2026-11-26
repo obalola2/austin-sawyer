@@ -2,11 +2,12 @@
 // Meta is left unconfigured on purpose: an accepted submission then answers
 // 200 {ok:false, capi:false, reason:"missing config", form, event_id,
 // event_source_url}, which is enough to prove the signature check, the
-// three-form gate, the event_id / landing_path round trip and the
+// two-form gate, the event_id / landing_path round trip and the
 // QualifiedLead decision. The same server is also used to GET every page
 // route: / (the Education + Black Friday page), /confirmed and its
-// /demo/confirmed alias, the /demo redirects, /webinar and its calendar file,
-// the legal pages and the factsheet route (flag off). The iClosed webhook has
+// /demo/confirmed alias, /thank-you, the /demo and /webinar redirects, the
+// icons and the share image, the legal pages and the factsheet route (flag
+// off). The iClosed webhook has
 // its own file, iclosed-webhook.test.mjs, with a mock Meta.
 //
 //   npm test          (pretest runs `next build`)
@@ -20,7 +21,7 @@ import { resolve } from "node:path";
 import { CONFIRMED } from "../data/confirmed.ts";
 import { HOME } from "../data/home.ts";
 import { OFFER, offerState } from "../data/offer.ts";
-import { WEBINAR } from "../data/webinar.ts";
+import { THANKYOU } from "../data/thankyou.ts";
 
 const PORT = 3136;
 const SECRET = "typeform-test-secret";
@@ -39,8 +40,7 @@ if (existsSync(envFile)) {
 }
 const VSL_ID = process.env.NEXT_PUBLIC_TYPEFORM_ID || "tfVslTestForm";
 const BIO_ID = process.env.NEXT_PUBLIC_TYPEFORM_ID_BIO || "tfBioTestForm";
-const WEBINAR_ID = process.env.NEXT_PUBLIC_TYPEFORM_ID_WEBINAR || "tfWebinarTestForm";
-assert.equal(new Set([VSL_ID, BIO_ID, WEBINAR_ID]).size, 3, "the three form ids must differ");
+assert.notEqual(VSL_ID, BIO_ID, "the two form ids must differ");
 // The qualified ending's ref and the iClosed token: same build-time rule.
 const QUALIFIED_REF = process.env.NEXT_PUBLIC_TYPEFORM_ENDING_QUALIFIED_REF || "ending_qualified_test";
 // Same rule for the origin behind event_source_url (lib/site-url.ts).
@@ -66,7 +66,7 @@ async function waitFor(url, ms = 30000) {
 
 let app;
 before(async () => {
-  app = startApp(PORT, { TYPEFORM_WEBHOOK_SECRET: SECRET, NEXT_PUBLIC_TYPEFORM_ID: VSL_ID, NEXT_PUBLIC_TYPEFORM_ID_BIO: BIO_ID, NEXT_PUBLIC_TYPEFORM_ID_WEBINAR: WEBINAR_ID, NEXT_PUBLIC_TYPEFORM_ENDING_QUALIFIED_REF: QUALIFIED_REF, FACTSHEET_PUBLIC: "" });
+  app = startApp(PORT, { TYPEFORM_WEBHOOK_SECRET: SECRET, NEXT_PUBLIC_TYPEFORM_ID: VSL_ID, NEXT_PUBLIC_TYPEFORM_ID_BIO: BIO_ID, NEXT_PUBLIC_TYPEFORM_ENDING_QUALIFIED_REF: QUALIFIED_REF, FACTSHEET_PUBLIC: "" });
   await waitFor(`http://localhost:${PORT}/api/webhooks/typeform`);
 });
 after(() => app?.kill());
@@ -85,8 +85,6 @@ function submission({ formId = VSL_ID, hidden = {}, mutate } = {}) {
 }
 const bioSubmission = ({ hidden = {}, ...rest } = {}) =>
   submission({ formId: BIO_ID, hidden: { cta_source: "ig_bio", landing_path: "/bio", ...hidden }, ...rest });
-const webinarSubmission = ({ hidden = {}, ...rest } = {}) =>
-  submission({ formId: WEBINAR_ID, hidden: { cta_source: "webinar", landing_path: "/webinar", ...hidden }, ...rest });
 function sign(body, secret = SECRET) {
   return { "typeform-signature": "sha256=" + createHmac("sha256", secret).update(body).digest("base64") };
 }
@@ -130,15 +128,6 @@ describe("form gate", () => {
     const r = await post(bioSubmission());
     assert.equal(r.status, 200);
     assert.equal(r.json.form, "bio");
-  });
-  it("accepts the webinar form and says so", async () => {
-    const r = await post(webinarSubmission());
-    assert.equal(r.status, 200);
-    assert.equal(r.json.form, "webinar");
-  });
-  it("401 for the webinar form signed with another secret (same shared secret)", async () => {
-    const body = webinarSubmission();
-    assert.equal((await post(body, { headers: sign(body, "wrong") })).status, 401);
   });
   it("skips any other form id with 200", async () => {
     assert.deepEqual((await post(submission({ formId: "SOMEOTHERFORM" }))).json, { ok: true, skipped: "unknown_form" });
@@ -216,248 +205,6 @@ describe("routes (production build)", () => {
       assert.match(html, NOINDEX);
     });
   });
-  describe("/webinar", () => {
-    // React escapes text and splits adjacent text nodes with <!-- -->.
-    const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#x27;");
-    const has = (html, text, msg) => assert.ok(html.includes(esc(text)), msg ?? `missing: ${text}`);
-    const count = (html, re) => (html.match(re) ?? []).length;
-    let html;
-    before(async () => {
-      const r = await get("/webinar");
-      assert.equal(r.status, 200);
-      html = r.html.replaceAll("<!-- -->", "");
-    });
-    it("nav: wordmark, pulsing red-dot Live pill with the date, Save my seat", () => {
-      assert.match(html, /Quant<span class="text-gold">Farming<\/span>/);
-      assert.match(html, /<header class="site-nav webinar-nav">[\s\S]*?class="rec-dot"[\s\S]*?Live · <\/span>Nov 24[\s\S]*?<button[^>]*btn-pill--outline[^>]*>Save my seat[\s\S]*?<\/header>/);
-    });
-    it("announcement line above the nav: Black Friday · Free live training, Tue Nov 24", () => {
-      assert.equal(WEBINAR.eyebrow, "Black Friday · Free live training");
-      assert.match(html, /<p data-announce=""[^>]*>[\s\S]*?Black Friday · Free live training, Tue Nov 24<\/span><\/p><header/);
-    });
-    it("hero, in order: video, date line, countdown, h1 with the accent word in blue, sub, CTA with microcopy", () => {
-      const sec = html.match(/<section data-section="hero"[\s\S]*?<\/section>/)[0];
-      assert.equal(WEBINAR.systemName, "[SYSTEM NAME]", "placeholder until Sawyer names the method");
-      const h1 = `>See the ${esc(WEBINAR.systemName)} <span class="text-accent">live</span>: the rules-based system QuantFarming traders run without watching charts all day.</h1>`;
-      const marks = ['id="vsl-frame"', esc("Tuesday, November 24 · [TIME] ET · Online, free"), "data-countdown", h1, esc(WEBINAR.sub), 'id="hero-cta"', "<button", "Free to attend · Live only"];
-      let at = -1;
-      for (const m of marks) {
-        const i = sec.indexOf(m, at + 1);
-        assert.ok(i > at, `hero order: ${m}`);
-        at = i;
-      }
-    });
-    it("proof bar directly under the hero: the placeholder line and the inline disclaimer", () => {
-      const sec = html.match(/<\/section><section data-section="proofbar"[\s\S]*?<\/section>/);
-      assert.ok(sec, "proof bar follows the hero");
-      assert.equal(WEBINAR.proofBar.line, "[PROOF LINE]", "placeholder: no invented figure");
-      assert.match(sec[0], /<span data-proof-line=""[^>]*>\[PROOF LINE\]<\/span>/);
-      assert.ok(sec[0].includes("Results are not typical. Most traders lose money."));
-    });
-    it("results section: off the page until its image is set", () => {
-      assert.equal(WEBINAR.results.image.src, "");
-      assert.doesNotMatch(html, /data-section="results"/);
-      assert.ok(!html.includes(esc(WEBINAR.results.heading)));
-      assert.equal(WEBINAR.results.disclaimer, WEBINAR.disclaimer);
-    });
-    it("the weekday is derived from startsAt (Nov 24, 2026 is a Tuesday)", () => {
-      assert.doesNotMatch(html, /Monday|Mon, /);
-      has(html, "Tuesday, Nov 24 at [TIME] ET, and then it’s gone");
-    });
-    it("countdown renders twice (hero + urgency close): four cells each, placeholders until the client clock runs", () => {
-      const timers = html.match(/<div role="timer"[^>]*data-countdown=""[^>]*>([\s\S]*?)<\/div><\/div>/g) ?? [];
-      assert.equal(timers.length, 2);
-      for (const timer of timers) {
-        assert.equal(count(timer, /class="count-cell"/g), 4);
-        for (const unit of ["days", "hrs", "min", "sec"]) assert.match(timer, new RegExp(`<small>${unit}</small>`));
-        assert.equal(count(timer, />--<\/b>/g), 4);
-      }
-      const final = html.slice(html.indexOf('data-section="final"'));
-      assert.match(final, /data-countdown=""/, "the second countdown is in the final section");
-    });
-    it("five Save my seat buttons (nav, hero, mid, final, sticky); microcopy under hero, mid and final only", () => {
-      assert.equal(count(html, /<button[^>]*>Save my seat/g), 5);
-      assert.equal(WEBINAR.ctaMicrocopy, "Free to attend · Live only");
-      assert.equal(count(html, /<\/button><p data-cta-microcopy=""[^>]*>Free to attend · Live only<\/p>/g), 3);
-      const nav = html.match(/<header[\s\S]*?<\/header>/)[0];
-      assert.doesNotMatch(nav, /Free to attend/);
-      assert.doesNotMatch(html, /#register|<form/, "no inline registration form");
-    });
-    it("sticky bar: after the footer, hidden and inert until the hero CTA scrolls away, date left and button right", () => {
-      const bar = html.match(/<div data-sticky-cta=""[^>]*>[\s\S]*?<\/button>/);
-      assert.ok(bar, "sticky bar present");
-      assert.match(bar[0], /^<div data-sticky-cta="" data-shown="false" inert=""/);
-      assert.match(bar[0], />Tue Nov 24 · \[TIME\] ET<\/p><button[^>]*btn-pill[^>]*>Save my seat<\/button>$/);
-      assert.ok(html.indexOf("data-sticky-cta") > html.indexOf("</footer>"));
-      assert.match(html, /<\/footer><div aria-hidden="true" class="sticky-cta-spacer">/);
-    });
-    it("who it is for: both columns with 4 bullets each, then a CTA", () => {
-      const sec = html.match(/<section data-section="fit"[\s\S]*?<\/section>/)[0];
-      assert.match(sec, /<h2[^>]*>Read both sides before you decide\.<\/h2>/);
-      assert.match(sec, /<h3[^>]*>Take a seat if<\/h3>/);
-      assert.match(sec, /<h3[^>]*>Skip this one if<\/h3>/);
-      for (const side of [WEBINAR.fit.yes, WEBINAR.fit.no]) {
-        assert.equal(side.bullets.length, 4);
-        for (const b of side.bullets) has(sec, b);
-      }
-      assert.equal(count(sec, /<li/g), 8);
-      assert.ok(sec.indexOf("<button") > sec.indexOf("Skip this one if"), "CTA under the columns");
-    });
-    it("Most traders lose money: in the proof bar and the footer disclaimer, not under the stat tiles", () => {
-      assert.doesNotMatch(html, /data-risk-line/);
-      const stats = html.match(/<section data-section="stats"[\s\S]*?<\/section>/)[0];
-      assert.doesNotMatch(stats, /Most traders lose money/);
-      const bar = html.match(/<section data-section="proofbar"[\s\S]*?<\/section>/)[0];
-      assert.match(bar, /Most traders lose money\./);
-      const footer = html.match(/<footer[\s\S]*?<\/footer>/)[0];
-      assert.match(footer, /Trading involves substantial risk of loss\.\s+Most traders lose money\.\s+Past performance/);
-    });
-    it("sections in order: hero, proof bar, host, results stats, fit, disclaimer, what to expect, members, offer, final, footer", () => {
-      const order = [...html.matchAll(/data-section="([a-z]+)"/g)].map((m) => m[1]);
-      assert.deepEqual(order, ["hero", "proofbar", "host", "stats", "fit", "disclaimer", "learn", "proof", "offer", "final"]);
-      assert.ok(html.indexOf("<footer") > html.indexOf('data-section="final"'));
-      assert.ok(html.indexOf("data-announce") < html.indexOf("<header"));
-    });
-    it("our results, out in the open: 4 stat tiles in gold; the top-results list stays off until its 3 rows are filled", () => {
-      const sec = html.match(/<section data-section="stats"[\s\S]*?<\/section>/)[0];
-      assert.match(sec, /<h2[^>]*>Our results, out in the open\.<\/h2>/);
-      has(sec, WEBINAR.track.intro);
-      assert.equal(WEBINAR.track.stats.length, 4);
-      assert.equal(count(sec, /data-stat=""/g), 4);
-      for (const s of WEBINAR.track.stats) {
-        const cell = sec.match(new RegExp(`<b class="([^"]*)">${esc(s.value).replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}</b>`));
-        assert.ok(cell, `stat value: ${s.value}`);
-        assert.match(cell[1], /text-gold/);
-        has(sec, s.label);
-      }
-      assert.equal(WEBINAR.track.top.rows.length, 3);
-      assert.ok(WEBINAR.track.top.rows.every((r) => r.label === "" && r.result === ""), "top results ship empty");
-      assert.doesNotMatch(html, /data-top-results/);
-      assert.ok(!html.includes(esc(WEBINAR.track.top.heading)));
-    });
-    it("disclaimer block between the fit CTA and what to expect", () => {
-      const sec = html.match(/<section data-section="disclaimer"[\s\S]*?<\/section>/)[0];
-      assert.equal(count(html, /data-disclaimer=""/g), 1);
-      has(sec, WEBINAR.disclaimer);
-      assert.match(WEBINAR.disclaimer, /not typical[\s\S]*risk of loss[\s\S]*most traders lose money[\s\S]*Past performance/);
-    });
-    it("what to expect inside the livestream: 4 modules", () => {
-      const sec = html.match(/<section data-section="learn"[\s\S]*?<\/section>/)[0];
-      assert.match(sec, /<h2[^>]*>What to expect inside the livestream\.<\/h2>/);
-      assert.equal(WEBINAR.learn.cards.length, 4);
-      assert.equal(count(sec, /data-learn-card=""/g), 4);
-      for (const c of WEBINAR.learn.cards) { has(sec, c.title); has(sec, c.body); }
-    });
-    it("host: photo slot, large pull quote, Hosted by Sawyer, name, role, bio", () => {
-      const sec = html.match(/<section data-section="host"[\s\S]*?<\/section>/)[0];
-      assert.match(sec, /<p class="[^"]*mono-label[^"]*">Hosted by Sawyer<\/p>/);
-      assert.ok(sec.includes(`<blockquote class="font-display`), "pull quote in the display face");
-      has(sec, `“${WEBINAR.host.quote}”`);
-      assert.ok(sec.indexOf("[HEADSHOT]") < sec.indexOf("<blockquote"), "photo first");
-      has(sec, WEBINAR.host.name);
-      has(sec, WEBINAR.host.role);
-      has(sec, WEBINAR.host.bio);
-    });
-    it("members proof: 3 testimonials", () => {
-      assert.equal(WEBINAR.proof.heading, "Members who’ve been in the room.");
-      has(html, WEBINAR.proof.heading);
-      assert.equal(WEBINAR.proof.testimonials.length, 3);
-      assert.equal(count(html, /data-testimonial=""/g), 3);
-      for (const t of WEBINAR.proof.testimonials) { has(html, t.quote); has(html, t.name); }
-    });
-    it("members proof: 3 screenshot slots under the testimonials, then the results disclaimer", () => {
-      const sec = html.match(/<section data-section="proof"[\s\S]*?<\/section>/)[0];
-      assert.equal(WEBINAR.proof.screenshots.length, 3);
-      assert.equal(count(sec, /data-screenshot=""/g), 3);
-      assert.ok(sec.indexOf('data-screenshot=""') > sec.lastIndexOf('data-testimonial=""'));
-      const line = "Testimonials are from members. Results vary. Nothing here is a promise of profit.";
-      assert.ok(sec.indexOf(line) > sec.lastIndexOf('data-screenshot=""'), "disclaimer under the grid");
-    });
-    it("offer, between members and the urgency close: the big gold $1,000 OFF, deadline and terms", () => {
-      const sec = html.match(/<section data-section="offer"[\s\S]*?<\/section>/)[0];
-      assert.match(sec, /<span class="[^"]*text-gold[^"]*">\$1,000 OFF<\/span>/);
-      has(sec, "Black Friday · attendees only");
-      has(sec, "$1,000 off the QuantFarming program, live on the call.");
-      has(sec, WEBINAR.offer.terms);
-      assert.match(WEBINAR.offer.terms, /\[DEADLINE\]/);
-      has(sec, "Closes [DEADLINE]");
-    });
-    it("no dollar-return claims: the offer's discount is the only $ on the page or in the data file", () => {
-      const text = (h) => h.replace(/<script[\s\S]*?<\/script>/g, "").replace(/<[^>]+>/g, " ");
-      const offerHtml = html.match(/<section data-section="offer"[\s\S]*?<\/section>/)[0];
-      assert.doesNotMatch(text(html.replace(offerHtml, "")), /\$/, "dollar sign outside the offer block");
-      // Inside the offer: every $ is the discount amount, never a return.
-      const offerText = text(offerHtml);
-      assert.deepEqual([...new Set(offerText.match(/\$[\d,.]+[kKmM]?/g))], [WEBINAR.offer.amount]);
-      assert.equal(offerText.match(/\$/g).length, 2, "the heading and the big OFF figure");
-      assert.doesNotMatch(offerText, /gain|profit|return|made|earn|grew|growth|→|->/i);
-      const { offer, ...rest } = WEBINAR;
-      assert.doesNotMatch(JSON.stringify(rest), /\$/, "dollar sign in data/webinar.ts outside offer");
-      assert.ok(offer.heading.includes(`${offer.amount} off`));
-    });
-    it("urgency close and the existing footer", () => {
-      const sec = html.match(/<section data-section="final"[\s\S]*?<\/section>/)[0];
-      assert.ok(sec.includes("The session streams once. The replay is not guaranteed. Register or miss it."));
-      assert.match(sec, /<button[^>]*>Save my seat/);
-      assert.ok(sec.includes("Join link sent by email and text."));
-      assert.ok(sec.indexOf("data-countdown") < sec.indexOf("<button"), "countdown above the button");
-      assert.match(html, /href="\/terms"/);
-      assert.match(html, /href="\/privacy"/);
-      assert.match(html, /Algo Trades LLC/);
-    });
-    it("no team section, no em dashes, noindex", () => {
-      assert.doesNotMatch(html, /Meet the team/i);
-      assert.doesNotMatch(html, /—/);
-      assert.match(html, NOINDEX);
-    });
-  });
-  describe("/webinar/thank-you", () => {
-    let html;
-    before(async () => {
-      const r = await get("/webinar/thank-you");
-      assert.equal(r.status, 200);
-      html = r.html.replaceAll("<!-- -->", "");
-    });
-    it("You're registered, the date and time, the reminder line", () => {
-      assert.match(html, /<h1[^>]*>You’re registered\.<\/h1>/);
-      assert.ok(html.includes("Tuesday, November 24 · [TIME] ET"));
-      assert.ok(html.includes("Check your phone and inbox for the reminder."));
-    });
-    it("Add to calendar: a Google link and the .ics download, both from data/webinar.ts", () => {
-      const g = html.match(/href="(https:\/\/calendar\.google\.com\/calendar\/render\?[^"]+)"/);
-      assert.ok(g, "google link");
-      const q = new URL(g[1].replaceAll("&amp;", "&")).searchParams;
-      assert.equal(q.get("action"), "TEMPLATE");
-      assert.equal(q.get("text"), WEBINAR.calendar.title);
-      const iso = (s) => `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 11)}:${s.slice(11, 13)}:${s.slice(13)}`;
-      const [from, to] = q.get("dates").split("/").map((s) => Date.parse(iso(s)));
-      assert.equal(from, Date.parse(WEBINAR.startsAt));
-      assert.equal(to - from, WEBINAR.durationMinutes * 60_000);
-      assert.match(html, /<a href="\/webinar\/calendar\.ics" download="[^"]+\.ics"/);
-    });
-    it("While you wait block with the video frame; no CTA, no em dashes, noindex", () => {
-      assert.match(html, /While you wait/);
-      assert.match(html, /id="vsl-frame"/);
-      assert.doesNotMatch(html, /<button/);
-      assert.doesNotMatch(html, /—/);
-      assert.match(html, NOINDEX);
-    });
-  });
-  it("/webinar/calendar.ics: a valid single event at the configured start", async () => {
-    const r = await fetch(`http://localhost:${PORT}/webinar/calendar.ics`);
-    assert.equal(r.status, 200);
-    assert.match(r.headers.get("content-type"), /^text\/calendar/);
-    assert.match(r.headers.get("content-disposition"), /attachment; filename=".+\.ics"/);
-    assert.match(r.headers.get("x-robots-tag"), /noindex/);
-    const ics = await r.text();
-    const unfolded = ics.replace(/\r\n /g, "");
-    assert.match(unfolded, /^BEGIN:VCALENDAR\r\n[\s\S]*END:VCALENDAR\r\n$/);
-    assert.equal((unfolded.match(/BEGIN:VEVENT/g) ?? []).length, 1);
-    const stamp = new Date(WEBINAR.startsAt).toISOString().replace(/[-:]/g, "").replace(".000", "");
-    assert.ok(unfolded.includes(`DTSTART:${stamp}\r\n`), `DTSTART:${stamp}`);
-    assert.match(unfolded, /\r\nUID:webinar-[0-9TZ]+@[^\r]+\r\n/);
-    for (const line of ics.split("\r\n")) assert.ok(Buffer.byteLength(line) <= 75, `line too long: ${line}`);
-  });
   // React escapes text and splits adjacent text nodes with <!-- -->.
   const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#x27;");
   const has = (h, t, msg) => assert.ok(h.includes(esc(t)), msg ?? `missing: ${t}`);
@@ -522,7 +269,7 @@ describe("routes (production build)", () => {
       assert.deepEqual(HOME.step2.bullets, [
         "Where you're starting from and what you want trading to do for you",
         "How the Harvest Method works, and why it's different from what you've tried",
-        "How mentorship runs, in person in Arizona and live online",
+        "How mentorship runs: full-time coaches, 1 on 1 help, and sessions in person in Arizona and live online.",
         "Whether you're a fit. We only take on traders we believe we can develop.",
       ]);
       for (const b of HOME.step2.bullets) assert.ok(sec.includes(`<li>${esc(b)}</li>`), `bullet: ${b}`);
@@ -544,7 +291,7 @@ describe("routes (production build)", () => {
       has(sec, "The fix isn't another course nor depositing your own money. It's a room full of the 1% who'll tell you the truth and hold you accountable.");
       assert.doesNotMatch(html, /deposting/);
     });
-    it("02 · THE ROOM: heading, the paragraph without the pending cadence, four list items, the bold close, CTA; no carousel without media", () => {
+    it("02 · THE ROOM: heading, the paragraph without the pending cadence, four list items, the bold close, CTA; the carousel with its one photo", () => {
       const sec = section("room");
       has(sec, "02 · THE ROOM");
       assert.ok(sec.includes("Learn in the Room. <em>Or Join From Anywhere.</em></h2>"));
@@ -558,8 +305,15 @@ describe("routes (production build)", () => {
         "A community of traders at every level",
       ]);
       assert.ok(sec.includes("<strong>Alone, a mistake can take months to spot. In the room, someone points it out the same day.</strong>"));
-      assert.equal(HOME.room.media.length, 0);
-      assert.doesNotMatch(html, /data-carousel|SWIPE FOR MORE/);
+      assert.deepEqual(HOME.room.media.map((m) => [m.kind, m.src, m.caption]), [["image", "/room/01.jpg", "Inside a live in-person session in Arizona."]]);
+      assert.equal(HOME.room.media[0].caption, HOME.room.captions[0]);
+      const carousel = sec.match(/<div data-carousel=""[\s\S]*?<\/ul>/)[0];
+      assert.equal((carousel.match(/<img/g) ?? []).length, 1);
+      assert.match(carousel, /<img alt="A QuantFarming mentor teaching an in-person session[^"]*"[^>]*src="\/_next\/image\?url=%2Froom%2F01\.jpg[^"]*"/);
+      assert.ok(carousel.includes("<figcaption>Inside a live in-person session in Arizona.</figcaption>"));
+      for (const m of HOME.room.media) assert.ok(existsSync(new URL(`../public${m.src}`, import.meta.url)), `${m.src} on disk`);
+      // One item: nothing to swipe to.
+      assert.doesNotMatch(html, /SWIPE FOR MORE/);
       assert.match(sec, /<a href="#apply" data-cta="room" class="d-btn">/);
     });
     it("03 · THE HARVEST METHOD: dark band, heading, paragraph, the inline SVG, the three cards", () => {
@@ -580,7 +334,7 @@ describe("routes (production build)", () => {
       ]);
       assert.doesNotMatch(sec, /partner|provided/i);
     });
-    it("04 · WHAT'S INCLUDED: heading, sub, seven items (1:1 coaching hidden until its format is confirmed), CTA", () => {
+    it("04 · WHAT'S INCLUDED: heading, sub, eight items, the 1:1 coaching line in fifth place, CTA", () => {
       const sec = section("included");
       has(sec, "04 · WHAT'S INCLUDED");
       has(sec, "Everything You Need to Learn It Right.");
@@ -590,14 +344,14 @@ describe("routes (production build)", () => {
         "Simulated practice account before your own capital is involved",
         "In-person group sessions in Arizona",
         "Every session live online, plus a full replay library",
+        "1:1 coaching with full-time coaches",
         "Trade reviews with mentors",
         "Private community of traders",
         "Optional: our 9 automated strategies, running in your own US regulated brokerage account",
       ]);
-      assert.doesNotMatch(sec, /<li>1:1 coaching/);
       assert.match(sec, /<a href="#apply" data-cta="included" class="d-btn">/);
     });
-    it("06 · MEET YOUR MENTOR: the quote block (grammar fixed), heading, four paragraphs, the bold one, the signature; photo only if the file exists", () => {
+    it("06 · MEET YOUR MENTOR: the quote block (grammar fixed), heading, four paragraphs, the bold one, the signature; the photo from /public", () => {
       const sec = section("mentor");
       has(sec, "06 · MEET YOUR MENTOR");
       has(sec, "My dream was to trade full time and not have a boss, now I teach others to do the same.");
@@ -609,8 +363,9 @@ describe("routes (production build)", () => {
       has(sec, "Sawyer Oliphant");
       has(sec, "Founder & CEO, QuantFarming");
       assert.equal(HOME.mentor.photo, "/sawyer.jpg");
-      const photoOnDisk = existsSync(new URL("../public/sawyer.jpg", import.meta.url));
-      assert.equal(/<img/.test(sec), photoOnDisk, "the image slot follows the file");
+      assert.ok(existsSync(new URL("../public/sawyer.jpg", import.meta.url)), "public/sawyer.jpg");
+      assert.match(sec, /<img alt="Sawyer Oliphant, founder and CEO of QuantFarming"[^>]*width="588" height="500"[^>]*src="\/_next\/image\?url=%2Fsawyer\.jpg[^"]*"/);
+      assert.ok(sec.indexOf("<img") < sec.indexOf("<figure"), "photo above the quote block");
     });
     it("07 · IS THIS FOR YOU?: both cards with three bullets each, the second marked for the gold heading, CTA", () => {
       const sec = section("selective");
@@ -657,7 +412,7 @@ describe("routes (production build)", () => {
       off(HOME.students.cards.every((c) => c.quote === null || c.video === null), /data-section="students"|Real Students|Individual results vary|Jacob/, "students section");
       off(HOME.team.members.every((m) => m.name === null || m.photo === null), /data-section="team"|Meet the QuantFarming Team|Head Mentor|Trading Coach|Community Lead|Leads the live trade reviews/, "team section");
       for (const item of HOME.faq.items.filter((i) => i.a === null)) assert.ok(!html.includes(esc(item.q)), `unanswered FAQ: ${item.q}`);
-      assert.equal(HOME.included.items.filter((i) => i === null).length, 1, "the 1:1 coaching item");
+      assert.equal(HOME.included.items.filter((i) => i === null).length, 0, "every included item is filled");
       assert.equal(HOME.room.captions[1], null, "the second carousel caption is cut off in the draft");
       assert.equal(OFFER.bonus, null);
       assert.doesNotMatch(html, /Black Friday bonus|seat at the next in-person session/i);
@@ -777,6 +532,20 @@ describe("routes (production build)", () => {
       has(head, "Check your email and texts for the calendar invite. A member of the QuantFarming team will call you at that time.");
       assert.doesNotMatch(html, /review queue|within one business day|We review your application/i);
     });
+    it("three-step strip right after the header band: gold numerals 01 02 03, the three headings and bodies, step 2 linked to /#step1", () => {
+      const sec = html.match(/<section data-section="steps"[\s\S]*?<\/section>/)[0];
+      assert.ok(html.indexOf("</header>") < html.indexOf('data-section="steps"') && html.indexOf('data-section="steps"') < html.indexOf('data-section="invite"'), "between the header band and the invite card");
+      assert.deepEqual([...sec.matchAll(/<li><span class="d-strip-number" aria-hidden="true">(\d\d)<\/span><h2>(.*?)<\/h2><p>([^<]*)<\/p><\/li>/g)].map((m) => [m[1], m[2], m[3]]), [
+        ["01", "Add it to your calendar", "The invite is in your inbox and texts. Accept it so the time is blocked."],
+        ["02", `<a href="/#step1">Rewatch the training</a>`, "Ten minutes before the call, so the Harvest Method is fresh."],
+        ["03", "Show up ready", "Quiet room, laptop if you have one, and your questions written down."],
+      ]);
+      assert.equal(CONFIRMED.steps.length, 3);
+    });
+    it("one closing line, after the FAQ and above the footer", () => {
+      assert.ok(html.includes(`<p data-closing="" class="d-confirm-closing">Looking forward to it. Nobody here learns alone.</p>`));
+      assert.ok(html.indexOf('data-section="faq"') < html.indexOf("data-closing") && html.indexOf("data-closing") < html.indexOf("<footer"));
+    });
     it("the plain check-your-invite card is what the server prints (the iClosed embed is opt-in, client side)", () => {
       const sec = html.match(/<section data-section="invite"[\s\S]*?<\/section>/)[0];
       has(sec, "Check your invite");
@@ -829,7 +598,7 @@ describe("routes (production build)", () => {
     });
   });
 
-  describe("retired /demo routes", () => {
+  describe("retired /demo and /webinar routes", () => {
     const head = (path) => fetch(`http://localhost:${PORT}${path}`, { redirect: "manual" });
     it("/demo → 308 /, query string preserved", async () => {
       const r = await head("/demo?utm_source=meta&fbclid=abc&x=1");
@@ -841,6 +610,19 @@ describe("routes (production build)", () => {
       const r = await head("/demo/thank-you");
       assert.equal(r.status, 308);
       assert.equal(new URL(r.headers.get("location"), "http://x").pathname, "/thank-you");
+    });
+    it("/webinar and /webinar/thank-you → 308 /, query string preserved; the pages, their data and the calendar file are gone", async () => {
+      for (const path of ["/webinar", "/webinar/thank-you"]) {
+        const r = await head(`${path}?x=1&utm_source=meta`);
+        assert.equal(r.status, 308, path);
+        const to = new URL(r.headers.get("location"), "http://x");
+        assert.equal(to.pathname, "/", path);
+        assert.equal(to.search, "?x=1&utm_source=meta", path);
+      }
+      assert.equal((await head("/webinar/calendar.ics")).status, 404);
+      for (const gone of ["../app/webinar", "../data/webinar.ts", "../lib/webinar.ts"]) assert.equal(existsSync(new URL(gone, import.meta.url)), false, gone);
+      const example = readFileSync(new URL("../.env.example", import.meta.url), "utf8");
+      assert.doesNotMatch(example, /WEBINAR/i);
     });
   });
 
@@ -897,17 +679,101 @@ describe("routes (production build)", () => {
     assert.doesNotMatch(html, /—/);
     assert.match(html, NOINDEX);
   });
-  it("/bio/thank-you: same copy as /thank-you, no video, noindex", async () => {
-    const a = await get("/thank-you");
-    const b = await get("/bio/thank-you");
-    assert.equal(a.status, 200);
-    assert.equal(b.status, 200);
-    for (const { html } of [a, b]) {
-      assert.match(html, /Application received\. Our team will reach out shortly\./);
-      assert.match(html, /Every application is reviewed individually\. Keep an eye on your inbox and your phone\. The call may come from a number you don’t recognize\./);
-      assert.doesNotMatch(html, /vsl-frame|vidalytics|While you wait/i);
+  it("/bio/thank-you: the bio form's confirmation (dark theme), no video, noindex", async () => {
+    const { status, html } = await get("/bio/thank-you");
+    assert.equal(status, 200);
+    assert.match(html, /Application received\. Our team will reach out shortly\./);
+    assert.match(html, /Every application is reviewed individually\. Keep an eye on your inbox and your phone\. The call may come from a number you don’t recognize\./);
+    assert.doesNotMatch(html, /vsl-frame|vidalytics|While you wait/i);
+    assert.match(html, NOINDEX);
+  });
+
+  describe("/thank-you (completed the iClosed form, did not book)", () => {
+    let html;
+    before(async () => {
+      const r = await get("/thank-you?name=Some%20One&email=someone%40example.com&lead_id=11111111-2222-4333-8444-555555555555");
+      assert.equal(r.status, 200);
+      html = r.html.replaceAll("<!-- -->", "");
+    });
+    it("cream theme, the same shell as /confirmed, none of the old dark page", () => {
+      assert.match(html, /<div class="[^"]*\bdemo\b[^"]*">/);
+      assert.match(html, /name="theme-color" content="#163B2D"/);
+      assert.match(html, /<header class="d-confirm-head"><div class="d-wrap d-wrap--hero"><a aria-label="QuantFarming" class="d-wordmark" href="\/">Quant<span>Farming<\/span><\/a>/);
+      assert.doesNotMatch(html, /hero-glow|font-display|text-accent|link-quiet/);
+      assert.doesNotMatch(html, /Application received\. Our team will reach out shortly/);
+    });
+    it("header band: APPLICATION, the h1, the reviewed-within-one-business-day line", () => {
+      const head = html.match(/<header class="d-confirm-head"[\s\S]*?<\/header>/)[0];
+      assert.ok(head.includes(`<p class="d-label">APPLICATION</p><h1 class="d-h1">Thank you. Our team will reach out.</h1>`));
+      has(head, "Every application is reviewed by a member of the QuantFarming team. If it's a fit, you'll hear from us by text or call within one business day.");
+    });
+    it("one card, While you wait: phone on for an Arizona number, watch again links to /#step1", () => {
+      const sections = [...html.matchAll(/<section data-section="([^"]*)"/g)].map((m) => m[1]);
+      assert.deepEqual(sections, ["wait"]);
+      const sec = html.match(/<section data-section="wait"[\s\S]*?<\/section>/)[0];
+      assert.match(sec, /<div class="d-invite"><h2 id="wait-title">While you wait<\/h2>/);
+      assert.equal((sec.match(/<li>/g) ?? []).length, 2);
+      has(sec, "Keep your phone on, and pick up if an Arizona number you don't recognize calls.");
+      assert.ok(sec.includes(`<li>Skipped ahead in the training? <a href="/#step1">Watch it again</a>.</li>`));
+      assert.equal(THANKYOU.wait.phoneOn, CONFIRMED.before.phoneOn);
+    });
+    it("the same footer as /, no form, no video, no CTA, the query's personal data is not echoed, no bracket, no em dash, no $ or %, noindex", async () => {
+      const home = (await get("/")).html.replaceAll("<!-- -->", "");
+      assert.equal(html.match(FOOTER)[0], home.match(FOOTER)[0]);
+      assert.doesNotMatch(html, /vsl-frame|vidalytics|data-application-form|<iframe|data-cta=|<form|<button/i);
+      assert.doesNotMatch(html, /someone(@|%40)example\.com|Some(%20| )One/);
+      assert.doesNotMatch(text(html), /[[\]]/);
+      assert.doesNotMatch(html, /—/);
+      assert.doesNotMatch(JSON.stringify(THANKYOU), /[—[\]$%]/);
+      assert.doesNotMatch(text(html.replace(FOOTER, "")), /[$%]/);
       assert.match(html, NOINDEX);
-    }
+      assert.match(html, /<link rel="canonical" href="[^"]*\/thank-you"/);
+    });
+    it("tracking: PageView + ViewContent only, after the query is stripped; never a Lead or a Schedule", () => {
+      const src = readFileSync(new URL("../components/cream/ThankYouTracking.tsx", import.meta.url), "utf8");
+      const body = src.slice(src.indexOf("useEffect(() => {"));
+      const at = (s) => { const i = body.indexOf(s); assert.ok(i >= 0, s); return i; };
+      assert.ok(at("replaceState") < at("initPixels()"), "the query is stripped before any tag loads");
+      assert.ok(at("initPixels()") < at("once(EVENTS.pageView)") && at("once(EVENTS.pageView)") < at("once(EVENTS.viewContent"));
+      assert.equal((body.match(/once\(/g) ?? []).length, 2);
+      assert.doesNotMatch(body, /EVENTS\.(lead|schedule|qualifiedLead|confirmedView)/);
+    });
+  });
+
+  describe("icons and the share image", () => {
+    const abs = (p) => `${ORIGIN}${p}`.replace(/[.?]/g, "\\$&");
+    it("/icon.svg: rounded green square (rx 14), one gold wheat stalk, every stroke at least 3 units of the 64 viewBox", async () => {
+      const r = await fetch(`http://localhost:${PORT}/icon.svg`);
+      assert.equal(r.status, 200);
+      assert.match(r.headers.get("content-type"), /^image\/svg\+xml/);
+      const svg = await r.text();
+      assert.match(svg, /viewBox="0 0 64 64"/);
+      assert.match(svg, /<rect width="64" height="64" rx="14" fill="#163B2D"\/>/);
+      assert.match(svg, /stroke="#B98B4E"/);
+      assert.equal((svg.match(/<path /g) ?? []).length, 6, "the stem and five grain strokes");
+      for (const m of svg.matchAll(/stroke-width="([\d.]+)"/g)) assert.ok(Number(m[1]) >= 3, `stroke ${m[1]}`);
+      assert.deepEqual([...new Set(svg.match(/#[0-9A-Fa-f]{6}\b/g))], ["#163B2D", "#B98B4E"]);
+    });
+    it("/apple-icon is a 180 × 180 PNG and /opengraph-image a 1200 × 630 PNG", async () => {
+      for (const [path, w, h] of [["/apple-icon", 180, 180], ["/opengraph-image", 1200, 630]]) {
+        const r = await fetch(`http://localhost:${PORT}${path}`);
+        assert.equal(r.status, 200, path);
+        assert.equal(r.headers.get("content-type"), "image/png", path);
+        const png = Buffer.from(await r.arrayBuffer());
+        assert.equal(png.subarray(1, 4).toString("latin1"), "PNG", path);
+        assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [w, h], path);
+      }
+    });
+    it("/, /confirmed and /thank-you: icon, apple-touch-icon, og:image (1200 × 630) and twitter:image, all absolute on NEXT_PUBLIC_SITE_URL", async () => {
+      for (const path of ["/", "/confirmed", "/thank-you"]) {
+        const { html } = await get(path);
+        assert.match(html, /<link rel="icon" href="\/icon\.svg[^"]*"[^>]*type="image\/svg\+xml"/, `${path}: icon`);
+        assert.match(html, /<link rel="apple-touch-icon" href="\/apple-icon[^"]*"[^>]*sizes="180x180"/, `${path}: apple icon`);
+        assert.match(html, new RegExp(`<meta property="og:image" content="${abs("/opengraph-image")}[^"]*"`), `${path}: og:image`);
+        assert.match(html, /<meta property="og:image:width" content="1200"\/><meta property="og:image:height" content="630"\/>/, `${path}: og size`);
+        assert.match(html, new RegExp(`<meta name="twitter:image" content="${abs("/opengraph-image")}[^"]*"`), `${path}: twitter:image`);
+      }
+    });
   });
 });
 
@@ -962,12 +828,6 @@ describe("Lead relay (Meta unconfigured: decided, not sent)", () => {
     assert.equal(r.json.form, "bio");
     assert.equal(r.json.event_id, "bio-event-id-0001");
     assert.equal(r.json.event_source_url, `${ORIGIN}/bio`);
-  });
-  it("webinar: event_source_url is the forced /webinar landing_path, hidden event_id carried", async () => {
-    const r = await post(webinarSubmission({ hidden: { event_id: "webinar-event-id-0001" } }));
-    assert.equal(r.json.form, "webinar");
-    assert.equal(r.json.event_id, "webinar-event-id-0001");
-    assert.equal(r.json.event_source_url, `${ORIGIN}/webinar`);
   });
   it("falls back to tf_<token> when the hidden event_id is missing", async () => {
     const r = await post(submission({ hidden: { event_id: "" }, mutate: (d) => { d.form_response.token = "tok_fallback"; } }));

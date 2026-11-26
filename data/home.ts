@@ -35,6 +35,8 @@ export type RoomMedia = {
   caption: string;
   width: number;
   height: number;
+  /** Optional: where the 4:3 crop sits on a taller photo, 0 (top) to 100 (bottom). Default 50. */
+  focusY?: number;
 };
 
 /** A student card renders only when quote, name, started, now AND video are all set. */
@@ -59,7 +61,18 @@ export type TeamMember = { role: string; name: string | null; photo: string | nu
  */
 export type FaqItem = { q: string; a: string | null; lead?: string | null };
 
-const ROOM_MEDIA: RoomMedia[] = [];
+const ROOM_MEDIA: RoomMedia[] = [
+  {
+    kind: "image",
+    src: "/room/01.jpg",
+    alt: "A QuantFarming mentor teaching an in-person session to traders at laptops, charts on a large screen",
+    caption: "Inside a live in-person session in Arizona.",
+    width: 1038,
+    height: 1108,
+    /** The frame is 4:3 and the photo is taller: keep the mentor and the screen in it. */
+    focusY: 35,
+  },
+];
 
 export const HOME = {
   /* ── <head> ────────────────────────────────────────────────────────────── */
@@ -119,7 +132,7 @@ export const HOME = {
     bullets: [
       "Where you're starting from and what you want trading to do for you",
       "How the Harvest Method works, and why it's different from what you've tried",
-      "How mentorship runs, in person in Arizona and live online",
+      "How mentorship runs: full-time coaches, 1 on 1 help, and sessions in person in Arizona and live online.",
       "Whether you're a fit. We only take on traders we believe we can develop.",
     ],
     /** Shown in the form column while the provider's env value is unset. */
@@ -175,9 +188,9 @@ export const HOME = {
     cadence: null as string | null,
     /**
      * Photos and short clips from /public/room. Empty: the carousel is not
-     * rendered. CONFIRM: the assets. Captions, in order, as far as the draft
-     * has them (use `captions[i]` for media item i; a null caption means the
-     * item is not ready to add):
+     * rendered. Item 1 (/room/01.jpg) is in; CONFIRM: the rest of the assets.
+     * Captions, in order, as far as the draft has them (use `captions[i]` for
+     * media item i; a null caption means the item is not ready to add):
      */
     media: ROOM_MEDIA,
     captions: [
@@ -240,8 +253,7 @@ export const HOME = {
       "Simulated practice account before your own capital is involved",
       "In-person group sessions in Arizona",
       "Every session live online, plus a full replay library",
-      /** CONFIRM: the 1:1 coaching line, written with its format and frequency. Hidden until then. */
-      null,
+      "1:1 coaching with full-time coaches",
       "Trade reviews with mentors",
       "Private community of traders",
       "Optional: our 9 automated strategies, running in your own US regulated brokerage account",
@@ -272,10 +284,13 @@ export const HOME = {
     label: "MEET YOUR MENTOR",
     /**
      * A path under /public. The image is rendered only when that file exists
-     * (checked at build); until then the quote block stands alone.
+     * (checked at build); without it the quote block stands alone.
      */
     photo: "/sawyer.jpg",
-    photoAlt: "Sawyer Oliphant",
+    photoAlt: "Sawyer Oliphant, founder and CEO of QuantFarming",
+    /** The file's own pixel size. */
+    photoWidth: 588,
+    photoHeight: 500,
     /** The draft's "teach others do the same" is corrected to "to do". */
     quote: "My dream was to trade full time and not have a boss, now I teach others to do the same.",
     quoteBy: "SAWYER OLIPHANT",

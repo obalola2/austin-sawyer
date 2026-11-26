@@ -321,7 +321,7 @@ export default async function HomePage() {
             <div className="d-mentor">
               <div className="d-mentor-aside">
                 {hasMentorPhoto ? (
-                  <Image src={mentor.photo} alt={mentor.photoAlt} width={640} height={800} sizes="(min-width: 768px) 320px, 100vw" />
+                  <Image src={mentor.photo} alt={mentor.photoAlt} width={mentor.photoWidth} height={mentor.photoHeight} sizes="(min-width: 768px) 320px, 100vw" />
                 ) : null}
                 <figure className="d-quote">
                   <blockquote>{mentor.quote}</blockquote>
