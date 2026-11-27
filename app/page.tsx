@@ -28,7 +28,9 @@ import { currentOffer } from "@/lib/offer-state";
 // application form, INLINE) · 01 the problem · 02 the room · 03 the Harvest
 // Method (dark band) · 04 what's included · 05 students · 06 mentor · the
 // team · 07 is this for you · FAQ · closer (dark band) · footer, plus a
-// mobile sticky bar.
+// sticky bar below 1024px. There, the room, included, selective and FAQ CTAs
+// are hidden (showOn="desktop"): Step 1, the sticky bar and the closer carry
+// the page.
 //
 // PENDING COPY: anything null in data/home.ts is not rendered (a block
 // without its required copy, a list item without its text, a section with
@@ -63,10 +65,25 @@ function Arrow() {
   );
 }
 
-/** A CTA with the offer line under it. Used by Step 1 and every section CTA. */
-function CtaBlock({ source, label, line }: { source: HomeCtaSource; label: string; line: string }) {
+/**
+ * A CTA with the offer line under it, centered. Used by Step 1 and every
+ * section CTA. `showOn="desktop"` hides the whole block (button and line)
+ * below 1024px, where the sticky bar is the one call to action between
+ * Step 1 and the closer (cream.css).
+ */
+function CtaBlock({
+  source,
+  label,
+  line,
+  showOn = "all",
+}: {
+  source: HomeCtaSource;
+  label: string;
+  line: string;
+  showOn?: "all" | "desktop";
+}) {
   return (
-    <div className="d-cta">
+    <div className="d-cta" data-show-on={showOn}>
       <ApplyCta source={source}>
         {label}
         <Arrow />
@@ -109,7 +126,7 @@ export default async function HomePage() {
     <CreamTheme>
       <Analytics content="vsl" />
 
-      <main>
+      <main className="d-home">
         <div className="d-hero">
           <div className="d-wrap d-wrap--hero">
             {/* Social proof row */}
@@ -222,37 +239,54 @@ export default async function HomePage() {
         {/* 02 · The room */}
         <section data-section="room" className="d-section d-section--band">
           <div className="d-wrap">
-            <p className="d-label">{`${room.number} · ${room.label}`}</p>
-            <h2 className="d-h2">
-              {`${room.heading} `}
-              <em>{room.headingEm}</em>
-            </h2>
-            {room.body ? <p className="d-lede">{withCadence(room.body, room.cadence)}</p> : null}
-            {room.media.length > 0 ? <RoomCarousel media={room.media} swipeLabel={room.swipeLabel} /> : null}
-            {roomItems.length > 0 ? (
-              <ul className="d-dashlist">
-                {roomItems.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
-            ) : null}
-            <p className="d-close">
-              <strong>{room.close}</strong>
-            </p>
-            <CtaBlock source="room" label={HOME.cta} line={offer.line} />
+            {/* One column below 1024px, in source order. From 1024px the
+                carousel is the left column and the copy the right one. */}
+            <div className={room.media.length > 0 ? "d-room" : "d-room d-room--solo"}>
+              <div className="d-room-head">
+                <p className="d-label">{`${room.number} · ${room.label}`}</p>
+                <h2 className="d-h2">
+                  {`${room.heading} `}
+                  <em>{room.headingEm}</em>
+                </h2>
+                {room.body ? <p className="d-lede">{withCadence(room.body, room.cadence)}</p> : null}
+              </div>
+              {room.media.length > 0 ? (
+                <div className="d-room-media">
+                  <RoomCarousel media={room.media} swipeLabel={room.swipeLabel} />
+                </div>
+              ) : null}
+              <div className="d-room-copy">
+                {roomItems.length > 0 ? (
+                  <ul className="d-dashlist d-dashlist--single">
+                    {roomItems.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                ) : null}
+                <p className="d-close">
+                  <strong>{room.close}</strong>
+                </p>
+              </div>
+            </div>
+            <CtaBlock source="room" label={HOME.cta} line={offer.line} showOn="desktop" />
           </div>
         </section>
 
         {/* 03 · The Harvest Method (dark band) */}
         <section data-section="harvest" className="d-band d-band--method">
           <div className="d-wrap">
-            <p className="d-label">{`${harvest.number} · ${harvest.label}`}</p>
-            <h2 className="d-h2">
-              {`${harvest.heading} `}
-              <em>{harvest.headingEm}</em>
-            </h2>
-            {harvest.body ? <p className="d-band-body">{harvest.body}</p> : null}
-            <HarvestIllustration seasons={harvest.seasons} />
+            {/* The illustration sits beside the heading from 1024px, above the cards below that. */}
+            <div className="d-harvest-head">
+              <div>
+                <p className="d-label">{`${harvest.number} · ${harvest.label}`}</p>
+                <h2 className="d-h2">
+                  {`${harvest.heading} `}
+                  <em>{harvest.headingEm}</em>
+                </h2>
+                {harvest.body ? <p className="d-band-body">{harvest.body}</p> : null}
+              </div>
+              <HarvestIllustration seasons={harvest.seasons} />
+            </div>
             {harvestCards.length > 0 ? (
               <ol className="d-cards d-cards--3">
                 {harvestCards.map((c) => (
@@ -279,7 +313,7 @@ export default async function HomePage() {
                   <li key={item}>{item}</li>
                 ))}
               </ul>
-              <CtaBlock source="included" label={HOME.cta} line={offer.line} />
+              <CtaBlock source="included" label={HOME.cta} line={offer.line} showOn="desktop" />
             </div>
           </section>
         ) : null}
@@ -321,7 +355,7 @@ export default async function HomePage() {
             <div className="d-mentor">
               <div className="d-mentor-aside">
                 {hasMentorPhoto ? (
-                  <Image src={mentor.photo} alt={mentor.photoAlt} width={mentor.photoWidth} height={mentor.photoHeight} sizes="(min-width: 768px) 320px, 100vw" />
+                  <Image src={mentor.photo} alt={mentor.photoAlt} width={mentor.photoWidth} height={mentor.photoHeight} sizes="(min-width: 1024px) 420px, (min-width: 768px) 40vw, (min-width: 640px) 420px, calc(100vw - 48px)" />
                 ) : null}
                 <figure className="d-quote">
                   <blockquote>{mentor.quote}</blockquote>
@@ -392,7 +426,7 @@ export default async function HomePage() {
                   </div>
                 ))}
               </div>
-              <CtaBlock source="selective" label={HOME.cta} line={offer.line} />
+              <CtaBlock source="selective" label={HOME.cta} line={offer.line} showOn="desktop" />
             </div>
           </section>
         ) : null}
@@ -410,7 +444,7 @@ export default async function HomePage() {
                   </div>
                 ))}
               </dl>
-              <CtaBlock source="faq" label={HOME.cta} line={offer.faqLine} />
+              <CtaBlock source="faq" label={HOME.cta} line={offer.faqLine} showOn="desktop" />
             </div>
           </section>
         ) : null}
@@ -435,8 +469,10 @@ export default async function HomePage() {
 
       <SiteFooter />
 
-      <div className="d-sticky-spacer" aria-hidden="true" />
       <StickyBar>
+        <p data-sticky-line="" className="d-sticky-line">
+          {offer.line}
+        </p>
         <ApplyCta source="sticky">{HOME.cta}</ApplyCta>
       </StickyBar>
     </CreamTheme>

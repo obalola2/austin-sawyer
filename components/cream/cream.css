@@ -74,6 +74,15 @@ body:has(.demo) {
 .d-wrap--hero {
   max-width: calc(800px + 2.5rem);
 }
+/* The home page: 1120px sections with 24px gutters (footer included). The
+   hero column keeps its narrower measure so the video stays above the fold. */
+.demo:has(> .d-home) .d-wrap {
+  max-width: calc(1120px + 48px);
+  padding-inline: 24px;
+}
+.demo:has(> .d-home) .d-wrap--hero {
+  max-width: calc(800px + 48px);
+}
 
 /* ── A. press strip ─────────────────────────────────────────────────────── */
 .d-press {
@@ -183,7 +192,7 @@ body:has(.demo) {
 /* ── D. stat tiles: one hairline strip, three cells ─────────────────────── */
 .d-stats {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   margin-top: 22px;
   border: 1px solid var(--d-line);
   border-radius: var(--d-radius);
@@ -195,12 +204,25 @@ body:has(.demo) {
   align-items: center;
   justify-content: center;
   gap: 4px;
-  min-height: 76px;
+  min-height: 64px;
   padding: 12px 8px;
   overflow-wrap: anywhere;
 }
+/* Stacked under 640px, three across from there. */
 .d-stats > div + div {
-  border-left: 1px solid var(--d-line);
+  border-top: 1px solid var(--d-line);
+}
+@media (min-width: 640px) {
+  .d-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .d-stats > div {
+    min-height: 76px;
+  }
+  .d-stats > div + div {
+    border-top: 0;
+    border-left: 1px solid var(--d-line);
+  }
 }
 .d-stat-value {
   font-family: var(--d-serif);
@@ -210,19 +232,15 @@ body:has(.demo) {
   color: var(--d-green);
 }
 .d-stat-label {
-  font-size: 8.5px;
+  font-size: 9.5px;
   font-weight: 600;
   line-height: 1.35;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.16em;
   color: var(--d-muted);
 }
 @media (min-width: 640px) {
   .d-stat-value {
     font-size: 1.4375rem;
-  }
-  .d-stat-label {
-    font-size: 9.5px;
-    letter-spacing: 0.16em;
   }
 }
 
@@ -447,12 +465,13 @@ body:has(.demo) {
 .d-section--band {
   background: var(--d-panel);
 }
-@media (min-width: 768px) {
+/* One vertical rhythm for every section and band: 64px, 96px from 1024px. */
+@media (min-width: 1024px) {
   .d-section {
     padding-block: 96px;
   }
   .d-hero + .d-section {
-    margin-top: 72px;
+    margin-top: 96px;
   }
 }
 .d-label {
@@ -559,9 +578,13 @@ body:has(.demo) {
   background: var(--d-gold);
 }
 @media (min-width: 700px) {
-  .d-dashlist {
+  .d-dashlist:not(.d-dashlist--single) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+/* One item per row at every width, with a hairline above the first. */
+.d-dashlist--single {
+  border-top: 1px solid var(--d-line);
 }
 
 /* ── I. guarantee block ─────────────────────────────────────────────────── */
@@ -647,7 +670,7 @@ body:has(.demo) {
 
 /* ── J. CTA band: dark green under a faint grid ─────────────────────────── */
 .d-band {
-  padding-block: 72px;
+  padding-block: 64px;
   background-color: var(--d-green-dark);
   background-image:
     linear-gradient(rgba(246, 243, 236, 0.035) 1px, transparent 1px),
@@ -656,9 +679,9 @@ body:has(.demo) {
   background-position: center top;
   color: var(--d-on-green);
 }
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
   .d-band {
-    padding-block: 104px;
+    padding-block: 96px;
   }
 }
 .d-band .d-label {
@@ -734,13 +757,24 @@ body:has(.demo) {
   }
 }
 
-/* A CTA with the offer line under it. */
+/* A CTA with the offer line under it, centered under its section. */
 .d-cta {
-  margin-top: 32px;
+  margin-top: 40px;
+  text-align: center;
 }
 .d-step .d-cta {
   margin-top: 20px;
-  text-align: center;
+}
+/* showOn="desktop": below 1024px the sticky bar stands in for these. */
+@media (max-width: 1023.98px) {
+  .d-cta[data-show-on="desktop"] {
+    display: none;
+  }
+}
+@media (min-width: 1024px) {
+  .d-section .d-cta {
+    margin-top: 56px;
+  }
 }
 .d-cta-line {
   margin-top: 10px;
@@ -837,57 +871,188 @@ body:has(.demo) {
   }
 }
 
-/* 02: the media strip. Native scroll-snap, no script. */
-.d-carousel {
-  margin-top: 32px;
+/* 02: the room. One column in source order (label, heading, paragraph,
+   carousel, list, bold line); from 1024px the carousel is the left ~58% and
+   the copy the right ~42%. Without media (.d-room--solo) the copy spans. */
+.d-room {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.d-room-media {
+  margin-top: 28px;
+}
+@media (min-width: 1024px) {
+  .d-room:not(.d-room--solo) {
+    grid-template-columns: minmax(0, 58fr) minmax(0, 42fr);
+    grid-template-rows: auto 1fr;
+    column-gap: 56px;
+  }
+  .d-room:not(.d-room--solo) > .d-room-media {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    /* Centered against the copy, as in the draft. */
+    align-self: center;
+    margin-top: 0;
+  }
+  .d-room:not(.d-room--solo) > .d-room-head {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .d-room:not(.d-room--solo) > .d-room-copy {
+    grid-column: 2;
+    grid-row: 2;
+  }
+}
+
+/* The carousel (components/cream/RoomCarousel.tsx): a native scroll-snap
+   track. Slides are 4:5 on phones and 4:3 from 640px. */
+.d-carousel-viewport {
+  position: relative;
 }
 .d-carousel-track {
   display: flex;
   gap: 12px;
   margin: 0;
-  padding: 0 0 10px;
+  padding: 0;
   list-style: none;
   overflow-x: auto;
   scroll-snap-type: x mandatory;
+  scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-x: contain;
 }
+.d-carousel-track::-webkit-scrollbar {
+  display: none;
+}
+.demo .d-carousel-track:focus-visible {
+  outline-offset: 4px;
+  border-radius: 12px;
+}
+/* The next slide peeks: 88% on phones, 1.4 slides across on desktop. */
 .d-carousel-track > li {
-  flex: 0 0 82%;
+  flex: 0 0 88%;
+  min-width: 0;
   scroll-snap-align: start;
 }
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
   .d-carousel-track > li {
-    flex-basis: 420px;
+    flex-basis: calc((100% - 12px) / 1.4);
   }
+}
+.d-carousel--single .d-carousel-track > li {
+  flex-basis: 100%;
 }
 .d-carousel figure {
   margin: 0;
 }
-.d-carousel img,
-.d-carousel video {
-  display: block;
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  object-fit: cover;
-  border-radius: var(--d-radius);
+.d-carousel-frame {
+  position: relative;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  border-radius: 12px;
   background: var(--d-line);
 }
+@media (min-width: 640px) {
+  .d-carousel-frame {
+    aspect-ratio: 4 / 3;
+  }
+}
+.d-carousel-frame img,
+.d-carousel-frame video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* A clip: the whole tile is the play / pause button. */
+.d-carousel-toggle {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  cursor: pointer;
+}
+.demo .d-carousel-toggle:focus-visible {
+  outline-offset: -4px;
+  border-radius: 12px;
+}
+.d-carousel-play {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  padding-left: 3px;
+  border-radius: 999px;
+  background: var(--d-gold);
+  color: #fff;
+  transition: opacity 0.15s ease;
+}
+.d-carousel-toggle[data-playing="true"] .d-carousel-play {
+  opacity: 0;
+}
 .d-carousel figcaption {
-  margin-top: 8px;
+  margin-top: 10px;
   font-size: 12px;
+  line-height: 1.5;
   color: var(--d-muted);
 }
+/* Prev / next: desktop only, over the top-right corner of the track. */
+.d-carousel-nav {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: none;
+  gap: 8px;
+}
+@media (min-width: 1024px) {
+  .d-carousel-nav {
+    display: flex;
+  }
+}
+.d-carousel-nav button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--d-line);
+  border-radius: 999px;
+  background: var(--d-panel);
+  color: var(--d-green);
+  cursor: pointer;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+.d-carousel-nav button:hover:not(:disabled) {
+  background: #fff;
+}
+.d-carousel-nav button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.demo .d-carousel-nav button:focus-visible {
+  border-radius: 999px;
+}
+/* "SWIPE FOR MORE": phones and tablets only. */
 .d-carousel-hint {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
-  margin-top: 6px;
+  margin-top: 8px;
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.2em;
   color: var(--d-green);
+}
+@media (min-width: 1024px) {
+  .d-carousel-hint {
+    display: none;
+  }
 }
 .d-close {
   max-width: 36rem;
@@ -905,16 +1070,39 @@ body:has(.demo) {
 .d-harvest-art {
   display: block;
   width: 100%;
-  max-width: 600px;
+  max-width: 520px;
   height: auto;
   margin: 36px auto 0;
   color: var(--d-gold-soft);
 }
+/* The labels are drawn in the SVG's own 600-unit space, so they shrink with
+   it: set larger there on phones to land near 11px on screen. */
 .d-harvest-art text {
   font-family: var(--d-sans);
-  font-size: 14px;
+  font-size: 19px;
   font-weight: 600;
   letter-spacing: 0.2em;
+}
+@media (min-width: 640px) {
+  .d-harvest-art text {
+    font-size: 14px;
+  }
+}
+/* From 1024px the illustration sits beside the heading. */
+@media (min-width: 1024px) {
+  .d-harvest-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 480px);
+    align-items: center;
+    column-gap: 56px;
+  }
+  .d-harvest-head .d-harvest-art {
+    max-width: none;
+    margin: 0;
+  }
+  .d-band .d-cards {
+    margin-top: 56px;
+  }
 }
 .d-band .d-cards {
   margin-top: 36px;
@@ -997,17 +1185,32 @@ body:has(.demo) {
   gap: 28px;
   margin-top: 16px;
 }
+/* The photo column: full width on phones, never wider than 420px. */
+@media (min-width: 640px) {
+  .d-mentor-aside {
+    max-width: 420px;
+  }
+}
 @media (min-width: 768px) {
   .d-mentor {
-    grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
     gap: 48px;
     align-items: start;
   }
 }
+@media (min-width: 1024px) {
+  .d-mentor {
+    grid-template-columns: 420px minmax(0, 1fr);
+    gap: 64px;
+  }
+}
+/* A 4:5 crop of the photo, whatever the file's own shape. */
 .d-mentor-aside img {
   display: block;
   width: 100%;
   height: auto;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
   border-radius: var(--d-radius) var(--d-radius) 0 0;
 }
 .d-quote {
@@ -1439,38 +1642,46 @@ body:has(.demo) {
   color: var(--d-ink);
 }
 
-/* ── mobile sticky bar (components/cream/StickyBar.tsx) ──────────────── */
+/* ── sticky bar below 1024px (components/cream/StickyBar.tsx) ───────── */
 .d-sticky {
   position: fixed;
   inset: auto 0 0 0;
   z-index: 40;
-  padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
-  padding-left: max(16px, env(safe-area-inset-left));
-  padding-right: max(16px, env(safe-area-inset-right));
+  padding: 8px 24px calc(10px + env(safe-area-inset-bottom));
+  padding-left: max(24px, env(safe-area-inset-left));
+  padding-right: max(24px, env(safe-area-inset-right));
   border-top: 1px solid var(--d-line);
   background: color-mix(in srgb, var(--d-bg) 94%, transparent);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
+  text-align: center;
   transform: translateY(100%);
   visibility: hidden;
-  transition: transform 0.25s ease-out, visibility 0s linear 0.25s;
+  transition: transform 0.2s ease-out, visibility 0s linear 0.2s;
 }
 .d-sticky[data-shown="true"] {
   transform: translateY(0);
   visibility: visible;
-  transition: transform 0.25s ease-out, visibility 0s;
+  transition: transform 0.2s ease-out, visibility 0s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .d-sticky,
+  .d-sticky[data-shown="true"] {
+    transition: none;
+  }
+}
+.d-sticky-line {
+  margin-bottom: 6px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--d-muted);
 }
 .d-sticky .d-btn {
   width: 100%;
+  max-width: 480px;
 }
-/* Keeps the footer clear of the bar at the very bottom of the page. */
-.d-sticky-spacer {
-  height: calc(66px + env(safe-area-inset-bottom));
-  background: var(--d-bg);
-}
-@media (min-width: 768px) {
-  .d-sticky,
-  .d-sticky-spacer {
+@media (min-width: 1024px) {
+  .d-sticky {
     display: none;
   }
 }

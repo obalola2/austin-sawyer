@@ -305,15 +305,22 @@ describe("routes (production build)", () => {
         "A community of traders at every level",
       ]);
       assert.ok(sec.includes("<strong>Alone, a mistake can take months to spot. In the room, someone points it out the same day.</strong>"));
-      assert.deepEqual(HOME.room.media.map((m) => [m.kind, m.src, m.caption]), [["image", "/room/01.jpg", "Inside a live in-person session in Arizona."]]);
+      assert.deepEqual(HOME.room.media.map((m) => [m.type, m.src, m.caption]), [["image", "/room/01.jpg", "Inside a live in-person session in Arizona."]]);
       assert.equal(HOME.room.media[0].caption, HOME.room.captions[0]);
       const carousel = sec.match(/<div data-carousel=""[\s\S]*?<\/ul>/)[0];
       assert.equal((carousel.match(/<img/g) ?? []).length, 1);
       assert.match(carousel, /<img alt="A QuantFarming mentor teaching an in-person session[^"]*"[^>]*src="\/_next\/image\?url=%2Froom%2F01\.jpg[^"]*"/);
       assert.ok(carousel.includes("<figcaption>Inside a live in-person session in Arizona.</figcaption>"));
       for (const m of HOME.room.media) assert.ok(existsSync(new URL(`../public${m.src}`, import.meta.url)), `${m.src} on disk`);
-      // One item: nothing to swipe to.
-      assert.doesNotMatch(html, /SWIPE FOR MORE/);
+      // One item: a single tile, nothing to swipe to, no arrows.
+      assert.match(carousel, /^<div data-carousel="" data-count="1" class="d-carousel d-carousel--single">/);
+      // (The label still travels in the page's serialized props, so look at the markup.)
+      assert.doesNotMatch(sec, /SWIPE FOR MORE|data-carousel-(prev|next)|<button/);
+      assert.match(carousel, /sizes="[^"]*\(min-width: 1024px\)[^"]*"/, "explicit sizes on the slide");
+      // Source order is the mobile order: heading block, carousel, list, bold line, CTA.
+      const order = ["d-room-head", "data-carousel", "d-dashlist d-dashlist--single", "<strong>Alone", 'data-cta="room"'].map((n) => sec.indexOf(n));
+      assert.ok(order.every((n, i) => n > -1 && (i === 0 || n > order[i - 1])), `room order: ${order}`);
+      assert.match(sec, /<div class="d-room">/);
       assert.match(sec, /<a href="#apply" data-cta="room" class="d-btn">/);
     });
     it("03 · THE HARVEST METHOD: dark band, heading, paragraph, the inline SVG, the three cards", () => {
@@ -431,7 +438,12 @@ describe("routes (production build)", () => {
       assert.ok(ctas.every(([href]) => href === "#apply"), "every CTA scrolls to #apply");
       const expected = ["step1", "room", "included", "selective", "faq", "closer", "sticky"];
       assert.deepEqual(ctas.map(([, src]) => src), expected);
+      // Only Step 1 shows at every width; the four section CTAs are desktop only.
+      const showOn = [...html.matchAll(/<div class="d-cta" data-show-on="([^"]*)"><a href="#apply" data-cta="([^"]*)"/g)].map((m) => [m[2], m[1]]);
+      assert.deepEqual(showOn, [["step1", "all"], ["room", "desktop"], ["included", "desktop"], ["selective", "desktop"], ["faq", "desktop"]]);
       const bar = html.match(/<div data-sticky-cta=""[\s\S]*?<\/div>/)[0];
+      assert.ok(bar.includes(`<p data-sticky-line="" class="d-sticky-line">${esc(offer.line)}</p><a href="#apply" data-cta="sticky"`), "offer line above the sticky button");
+      assert.doesNotMatch(html, /d-sticky-spacer/);
       assert.match(bar, /data-shown="false"/);
       assert.match(bar, /\binert\b/);
       assert.match(bar, /<a href="#apply" data-cta="sticky" class="d-btn">Apply for Your Strategy Call<\/a>/);

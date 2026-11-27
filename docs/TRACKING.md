@@ -344,7 +344,7 @@ new one is generated behind it.
 video + CTA · Step 2 bar + application card · 01 the problem · 02 the room ·
 03 the Harvest Method (dark band, inline SVG) · 04 what's included · 05
 students · 06 mentor · the team · 07 is this for you · FAQ · closer (dark
-band) · footer, plus a mobile sticky bar. No performance or return figures:
+band) · footer, plus a sticky bar below 1024px. No performance or return figures:
 the tests fail on any `$` that is not the discount in a price context, on any
 `%` other than the payout split tile and the pull line's "the 1%", on
 performance wording, and on brackets and em dashes.
@@ -352,10 +352,14 @@ performance wording, and on brackets and em dashes.
 **CTAs scroll, they do not open.** Every Apply button
 (`components/cream/ApplyCta.tsx`) is a link to `#apply` (smooth scroll is
 CSS) that fires `cta_click` (Meta: `CtaClick`) with its own `cta_source` and
-records it (`lib/cta-source.ts`: the FIRST click is the one that sticks). The
-mobile sticky bar (`StickyBar.tsx`, phones only) appears once Step 1 has
-scrolled away and hides whenever the Step 2 card is on screen; `inert` while
-hidden.
+records it (`lib/cta-source.ts`: the FIRST click is the one that sticks). Below
+1024px the room, included, selective and FAQ CTAs are hidden
+(`showOn="desktop"` on the section CTA in `app/page.tsx`), so those four
+sources only fire on desktop; Step 1 and the closer show at every width. The
+sticky bar (`StickyBar.tsx`, below 1024px only, `cta_source: sticky`) carries
+the offer line above its button, appears once the Step 1 CTA has scrolled
+away, and hides whenever `#apply` or the closer is at least 30% in view or
+the footer is on screen; `inert` while hidden.
 
 **The application and the provider switch.** Step 2 renders
 `<ApplicationForm provider={APPLICATION_PROVIDER} />`

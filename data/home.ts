@@ -25,17 +25,21 @@
  * scripts/copy-check.mjs import this file directly).
  */
 
-/** A media slot for the room carousel. `src` is a path under /public/room. */
+/**
+ * A slide in the room carousel (components/cream/RoomCarousel.tsx). `src` and
+ * `poster` are paths under /public/room.
+ */
 export type RoomMedia = {
-  kind: "image" | "video";
+  type: "image" | "video";
   src: string;
-  /** Video only: the still shown before it plays. */
+  /** Video only: the still shown before it plays. A clip without one shows a blank tile. */
   poster?: string;
-  alt: string;
   caption: string;
-  width: number;
-  height: number;
-  /** Optional: where the 4:3 crop sits on a taller photo, 0 (top) to 100 (bottom). Default 50. */
+  alt: string;
+  /** Image only: the file's own pixel size. */
+  width?: number;
+  height?: number;
+  /** Optional: where the crop sits on a taller photo, 0 (top) to 100 (bottom). Default 50. */
   focusY?: number;
 };
 
@@ -63,13 +67,13 @@ export type FaqItem = { q: string; a: string | null; lead?: string | null };
 
 const ROOM_MEDIA: RoomMedia[] = [
   {
-    kind: "image",
+    type: "image",
     src: "/room/01.jpg",
     alt: "A QuantFarming mentor teaching an in-person session to traders at laptops, charts on a large screen",
     caption: "Inside a live in-person session in Arizona.",
     width: 1038,
     height: 1108,
-    /** The frame is 4:3 and the photo is taller: keep the mentor and the screen in it. */
+    /** The desktop frame is 4:3 and the photo is taller: keep the mentor and the screen in it. */
     focusY: 35,
   },
 ];
@@ -187,8 +191,10 @@ export const HOME = {
     /** CONFIRM: how often the team meets, e.g. "every week". */
     cadence: null as string | null,
     /**
-     * Photos and short clips from /public/room. Empty: the carousel is not
-     * rendered. Item 1 (/room/01.jpg) is in; CONFIRM: the rest of the assets.
+     * Photos and short clips from /public/room. Empty: the media column is
+     * not rendered and the copy spans the section. One item: a single tile,
+     * no arrows, no swipe label. Item 1 (/room/01.jpg) is the classroom still,
+     * standing in until the real clip arrives; CONFIRM: the rest of the assets.
      * Captions, in order, as far as the draft has them (use `captions[i]` for
      * media item i; a null caption means the item is not ready to add):
      */
