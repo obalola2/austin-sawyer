@@ -68,16 +68,6 @@ export type FaqItem = { q: string; a: string | null; lead?: string | null };
 const ROOM_MEDIA: RoomMedia[] = [
   {
     type: "image",
-    src: "/room/01.jpg",
-    alt: "A QuantFarming mentor teaching an in-person session to traders at laptops, charts on a large screen",
-    caption: "Inside a live in-person session in Arizona.",
-    width: 1038,
-    height: 1108,
-    /** The desktop frame is 4:3 and the photo is taller: keep the mentor and the screen in it. */
-    focusY: 35,
-  },
-  {
-    type: "image",
     src: "/room/02.jpg",
     alt: "The QuantFarming community posing together at an in-person meetup in a dark studio",
     caption: "The community at an in-person meetup in Arizona.",
@@ -248,14 +238,12 @@ export const HOME = {
     /**
      * Photos and short clips from /public/room. Empty: the media column is
      * not rendered and the copy spans the section. One item: a single tile,
-     * no arrows, no swipe label. Item 1 (/room/01.jpg) is the classroom still,
-     * standing in until the real clip arrives; CONFIRM: the rest of the assets.
+     * no arrows, no swipe label.
      * Captions, in order, as far as the draft has them (use `captions[i]` for
      * media item i; a null caption means the item is not ready to add):
      */
     media: ROOM_MEDIA,
     captions: [
-      "Inside a live in-person session in Arizona.",
       "The community at an in-person meetup in Arizona.",
       "A team day out above the valley.",
       "The system marking a setup on US30. Not a recommendation.",
