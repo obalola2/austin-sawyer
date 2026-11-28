@@ -232,7 +232,8 @@ describe("routes (production build)", () => {
     it("social proof row, then the h1 with the italic second half, then the sub", () => {
       has(html, "500+ Traders");
       has(html, "In the community");
-      assert.equal((html.match(/<div class="d-avatars"[^>]*>(<span><\/span>){5}<\/div>/) ?? []).length, 2, "five placeholder circles, no images");
+      assert.equal(HOME.social.avatars.length, 5, "five team headshots");
+      assert.equal((html.match(/<div class="d-avatars"[^>]*>(<img [^>]*src="\/_next\/image\?url=%2Favatars%2F[^"]*"[^>]*>){5}<\/div>/) ?? []).length, 2, "five headshot avatars, no placeholder circles");
       const h1 = `<h1 class="d-h1">What If You Could Learn to Trade Like a Professional... <em>Without Risking Your Own Money And Get Rewarded For It?</em></h1>`;
       assert.ok(html.includes(h1), "h1");
       assert.equal((html.match(/<h1/g) ?? []).length, 1);
@@ -305,17 +306,28 @@ describe("routes (production build)", () => {
         "A community of traders at every level",
       ]);
       assert.ok(sec.includes("<strong>Alone, a mistake can take months to spot. In the room, someone points it out the same day.</strong>"));
-      assert.deepEqual(HOME.room.media.map((m) => [m.type, m.src, m.caption]), [["image", "/room/01.jpg", "Inside a live in-person session in Arizona."]]);
-      assert.equal(HOME.room.media[0].caption, HOME.room.captions[0]);
+      assert.deepEqual(
+        HOME.room.media.map((m) => [m.type, m.src, m.caption]),
+        [
+          ["image", "/room/02.jpg", "The community at an in-person meetup in Arizona."],
+          ["image", "/room/03.jpg", "A team day out above the valley."],
+          ["image", "/room/04.jpg", "The system marking a setup on US30. Not a recommendation."],
+          ["image", "/room/05.jpg", "An evening session above the valley."],
+          ["image", "/room/06.jpg", "Hands-on help during a live session."],
+        ]
+      );
+      assert.deepEqual(HOME.room.media.map((m) => m.caption), HOME.room.captions);
       const carousel = sec.match(/<div data-carousel=""[\s\S]*?<\/ul>/)[0];
-      assert.equal((carousel.match(/<img/g) ?? []).length, 1);
-      assert.match(carousel, /<img alt="A QuantFarming mentor teaching an in-person session[^"]*"[^>]*src="\/_next\/image\?url=%2Froom%2F01\.jpg[^"]*"/);
-      assert.ok(carousel.includes("<figcaption>Inside a live in-person session in Arizona.</figcaption>"));
-      for (const m of HOME.room.media) assert.ok(existsSync(new URL(`../public${m.src}`, import.meta.url)), `${m.src} on disk`);
-      // One item: a single tile, nothing to swipe to, no arrows.
-      assert.match(carousel, /^<div data-carousel="" data-count="1" class="d-carousel d-carousel--single">/);
-      // (The label still travels in the page's serialized props, so look at the markup.)
-      assert.doesNotMatch(sec, /SWIPE FOR MORE|data-carousel-(prev|next)|<button/);
+      assert.equal((carousel.match(/<img/g) ?? []).length, HOME.room.media.length);
+      for (const m of HOME.room.media) {
+        assert.ok(existsSync(new URL(`../public${m.src}`, import.meta.url)), `${m.src} on disk`);
+        assert.ok(carousel.includes(`<figcaption>${esc(m.caption)}</figcaption>`), m.caption);
+      }
+      // Several items: arrows, the swipe label, autoplay on.
+      assert.match(carousel, /^<div data-carousel="" data-count="5" data-autoplay="true" class="d-carousel">/);
+      assert.match(sec, /SWIPE FOR MORE/);
+      assert.match(sec, /data-carousel-prev=""[^>]*aria-label="Previous slide"/);
+      assert.match(sec, /data-carousel-next=""[^>]*aria-label="Next slide"/);
       assert.match(carousel, /sizes="[^"]*\(min-width: 1024px\)[^"]*"/, "explicit sizes on the slide");
       // Source order is the mobile order: heading block, carousel, list, bold line, CTA.
       const order = ["d-room-head", "data-carousel", "d-dashlist d-dashlist--single", "<strong>Alone", 'data-cta="room"'].map((n) => sec.indexOf(n));
@@ -371,7 +383,7 @@ describe("routes (production build)", () => {
       has(sec, "Founder & CEO, QuantFarming");
       assert.equal(HOME.mentor.photo, "/sawyer.jpg");
       assert.ok(existsSync(new URL("../public/sawyer.jpg", import.meta.url)), "public/sawyer.jpg");
-      assert.match(sec, /<img alt="Sawyer Oliphant, founder and CEO of QuantFarming"[^>]*width="588" height="500"[^>]*src="\/_next\/image\?url=%2Fsawyer\.jpg[^"]*"/);
+      assert.match(sec, /<img alt="Sawyer Oliphant, founder and CEO of QuantFarming"[^>]*width="874" height="1034"[^>]*src="\/_next\/image\?url=%2Fsawyer\.jpg[^"]*"/);
       assert.ok(sec.indexOf("<img") < sec.indexOf("<figure"), "photo above the quote block");
     });
     it("07 · IS THIS FOR YOU?: both cards with three bullets each, the second marked for the gold heading, CTA", () => {
@@ -417,10 +429,14 @@ describe("routes (production build)", () => {
       // null turns the block on and this test says exactly which one moved.
       const off = (cond, re, what) => (cond ? assert.doesNotMatch(html, re, what) : assert.match(html, re, what));
       off(HOME.students.cards.every((c) => c.quote === null || c.video === null), /data-section="students"|Real Students|Individual results vary|Jacob/, "students section");
-      off(HOME.team.members.every((m) => m.name === null || m.photo === null), /data-section="team"|Meet the QuantFarming Team|Head Mentor|Trading Coach|Community Lead|Leads the live trade reviews/, "team section");
+      off(HOME.team.members.every((m) => m.name === null || m.photo === null), /data-section="team"|Meet the QuantFarming Team/, "team section");
+      for (const m of HOME.team.members.filter((m) => m.name !== null && m.photo !== null)) {
+        assert.ok(html.includes(`<h3>${esc(m.name)}</h3>`), m.name);
+        assert.ok(html.includes(`<p class="d-team-role">${esc(m.role)}</p>`), m.role);
+        assert.ok(existsSync(new URL(`../public${m.photo}`, import.meta.url)), `${m.photo} on disk`);
+      }
       for (const item of HOME.faq.items.filter((i) => i.a === null)) assert.ok(!html.includes(esc(item.q)), `unanswered FAQ: ${item.q}`);
       assert.equal(HOME.included.items.filter((i) => i === null).length, 0, "every included item is filled");
-      assert.equal(HOME.room.captions[1], null, "the second carousel caption is cut off in the draft");
       assert.equal(OFFER.bonus, null);
       assert.doesNotMatch(html, /Black Friday bonus|seat at the next in-person session/i);
     });
