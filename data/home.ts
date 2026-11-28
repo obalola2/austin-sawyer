@@ -76,6 +76,51 @@ const ROOM_MEDIA: RoomMedia[] = [
     /** The desktop frame is 4:3 and the photo is taller: keep the mentor and the screen in it. */
     focusY: 35,
   },
+  {
+    type: "image",
+    src: "/room/02.jpg",
+    alt: "The QuantFarming community posing together at an in-person meetup in a dark studio",
+    caption: "The community at an in-person meetup in Arizona.",
+    width: 1600,
+    height: 1166,
+    focusY: 45,
+  },
+  {
+    type: "image",
+    src: "/room/03.jpg",
+    alt: "QuantFarming traders standing together outdoors above the valley in Arizona",
+    caption: "A team day out above the valley.",
+    width: 1600,
+    height: 633,
+    focusY: 50,
+  },
+  {
+    type: "image",
+    src: "/room/04.jpg",
+    alt: "A US30 chart on a phone with the QuantFarming system marking a long setup",
+    caption: "The system marking a setup on US30. Not a recommendation.",
+    width: 1320,
+    height: 1233,
+    focusY: 50,
+  },
+  {
+    type: "image",
+    src: "/room/05.jpg",
+    alt: "Sawyer teaching an evening session in front of a chart, with the Arizona valley at sunset behind the group",
+    caption: "An evening session above the valley.",
+    width: 1320,
+    height: 1230,
+    focusY: 55,
+  },
+  {
+    type: "image",
+    src: "/room/06.jpg",
+    alt: "A mentor leaning over a student's laptop during a live session, a row of traders working beside them",
+    caption: "Hands-on help during a live session.",
+    width: 1320,
+    height: 932,
+    focusY: 50,
+  },
 ];
 
 export const HOME = {
@@ -201,8 +246,11 @@ export const HOME = {
     media: ROOM_MEDIA,
     captions: [
       "Inside a live in-person session in Arizona.",
-      /** CONFIRM: the draft's second caption is cut off after "An early". */
-      null,
+      "The community at an in-person meetup in Arizona.",
+      "A team day out above the valley.",
+      "The system marking a setup on US30. Not a recommendation.",
+      "An evening session above the valley.",
+      "Hands-on help during a live session.",
     ] as (string | null)[],
     swipeLabel: "SWIPE FOR MORE",
     /** A null item is dropped. */
@@ -295,8 +343,8 @@ export const HOME = {
     photo: "/sawyer.jpg",
     photoAlt: "Sawyer Oliphant, founder and CEO of QuantFarming",
     /** The file's own pixel size. */
-    photoWidth: 588,
-    photoHeight: 500,
+    photoWidth: 874,
+    photoHeight: 1034,
     /** The draft's "teach others do the same" is corrected to "to do". */
     quote: "My dream was to trade full time and not have a boss, now I teach others to do the same.",
     quoteBy: "SAWYER OLIPHANT",
@@ -320,12 +368,16 @@ export const HOME = {
     label: "THE TEAM",
     heading: "Meet the QuantFarming Team.",
     body: "The people you'll learn with, in the room in Arizona and live online." as string | null,
-    /** CONFIRM: names and photos from Sawyer. A member renders once both are set. */
+    /**
+     * Names, roles and photos from the team strip Austin supplied (Nov 28).
+     * Sawyer is the mentor block above, so he is not repeated here. A member
+     * renders once name and photo are set; an empty bio prints nothing.
+     */
     members: [
-      { role: "Head Mentor", name: null, photo: null, bio: "Leads the live trade reviews and in-person sessions." },
-      { role: "Trading Coach", name: null, photo: null, bio: "Runs 1:1 coaching and reviews student trades." },
-      { role: "Community Lead", name: null, photo: null, bio: "Hosts the community and keeps every student accountable." },
-      { role: "Onboarding", name: null, photo: null, bio: "Your first call after you join. Gets you set up and settled in." },
+      { role: "Beginner Trading Coach", name: "Brayden Crabtree", photo: "/team/brayden.jpg", bio: "" },
+      { role: "COO", name: "Lucas Hisle", photo: "/team/lucas.jpg", bio: "" },
+      { role: "Coach", name: "Nathan Sabbini", photo: "/team/nathan.jpg", bio: "" },
+      { role: "Coach", name: "Jacob Edwards", photo: "/team/jacob.jpg", bio: "" },
     ] as TeamMember[],
   },
 

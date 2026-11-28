@@ -394,10 +394,10 @@ export default async function HomePage() {
               <ul className="d-cards d-cards--4 d-team">
                 {teamMembers.map((m) => (
                   <li key={m.role} className="d-card">
-                    <Image src={m.photo!} alt={m.name!} width={320} height={320} sizes="(min-width: 768px) 200px, 45vw" />
+                    <Image src={m.photo!} alt={m.name!} width={440} height={517} sizes="(min-width: 768px) 260px, 45vw" />
                     <h3>{m.name}</h3>
                     <p className="d-team-role">{m.role}</p>
-                    <p>{m.bio}</p>
+                    {m.bio ? <p>{m.bio}</p> : null}
                   </li>
                 ))}
               </ul>

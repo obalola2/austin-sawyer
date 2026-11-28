@@ -1274,8 +1274,9 @@ body:has(.demo) {
 .d-team img {
   display: block;
   width: 100%;
-  aspect-ratio: 1;
+  aspect-ratio: 4 / 5;
   object-fit: cover;
+  object-position: center top;
 }
 .d-team h3,
 .d-team p {
