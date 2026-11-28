@@ -5,19 +5,27 @@
 //
 // A native horizontal scroll-snap track (cream.css), no library. The script
 // here only adds what CSS cannot: the prev / next arrows (desktop), arrow-key
-// navigation, and tap-to-play clips that pause once they leave the screen.
+// navigation, tap-to-play clips that pause once they leave the screen, and a
+// gentle auto-advance (AUTOPLAY_MS) that wraps to the first slide. Autoplay
+// holds while the visitor hovers, touches or focuses the carousel, while a
+// clip is playing, while the carousel is off screen, and under
+// prefers-reduced-motion; any manual move restarts the timer.
 //
 // One item: a single tile, no arrows, no swipe label, nothing focusable.
 // Zero items: the caller does not render this at all.
 
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { RoomMedia } from "@/data/home";
 
 /** The slot is 58% of the 1120px container on desktop, the full column below that. */
 const SIZES_SINGLE = "(min-width: 1168px) 624px, (min-width: 1024px) 54vw, calc(100vw - 48px)";
 /** Several slides: 1.4 across on desktop, 88% of the column below that. */
 const SIZES_MANY = "(min-width: 1168px) 440px, (min-width: 1024px) 38vw, 88vw";
+/** Time on each slide before auto-advancing. */
+const AUTOPLAY_MS = 4000;
+/** How long a manual interaction holds autoplay before it resumes. */
+const RESUME_MS = 8000;
 
 function Chevron({ d }: { d: string }) {
   return (
@@ -67,6 +75,7 @@ function RoomVideo({ item }: { item: RoomMedia }) {
         aria-label={item.alt}
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
+        data-playing={playing ? "true" : "false"}
       />
       <button
         type="button"
@@ -87,8 +96,15 @@ function RoomVideo({ item }: { item: RoomMedia }) {
 
 export default function RoomCarousel({ media, swipeLabel }: { media: RoomMedia[]; swipeLabel: string }) {
   const trackRef = useRef<HTMLUListElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
   const [edge, setEdge] = useState({ start: true, end: false });
   const many = media.length > 1;
+  /** Visitor is hovering / touching / focused: autoplay holds. */
+  const engaged = useRef(false);
+  /** Carousel is on screen (at least half of it). */
+  const visible = useRef(false);
+  /** Manual moves push this forward; autoplay waits until it passes. */
+  const holdUntil = useRef(0);
 
   const sync = () => {
     const track = trackRef.current;
@@ -108,17 +124,51 @@ export default function RoomCarousel({ media, swipeLabel }: { media: RoomMedia[]
     return () => ro.disconnect();
   }, [many]);
 
-  /** One slide forward or back. Scroll-snap settles the exact position. */
-  const move = (dir: 1 | -1) => {
+  /**
+   * One slide forward or back. Scroll-snap settles the exact position.
+   * `wrap` (autoplay only) jumps back to the first slide past the end.
+   */
+  const move = useCallback((dir: 1 | -1, opts?: { wrap?: boolean; auto?: boolean }) => {
     const track = trackRef.current;
     const first = track?.firstElementChild;
     if (!track || !first) return;
     const gap = parseFloat(getComputedStyle(track).columnGap) || 0;
     const step = first.getBoundingClientRect().width + gap;
-    const index = Math.round(track.scrollLeft / step) + dir;
+    const max = track.scrollWidth - track.clientWidth;
+    let left = (Math.round(track.scrollLeft / step) + dir) * step;
+    if (opts?.wrap && dir === 1 && track.scrollLeft >= max - 1) left = 0;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    track.scrollTo({ left: Math.max(0, index * step), behavior: reduce ? "auto" : "smooth" });
-  };
+    track.scrollTo({ left: Math.max(0, Math.min(left, max)), behavior: reduce ? "auto" : "smooth" });
+    if (!opts?.auto) holdUntil.current = Date.now() + RESUME_MS;
+  }, []);
+
+  // Autoplay. One interval; every tick re-checks the hold conditions so a
+  // hover or a playing clip never needs to tear the timer down.
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!many || !root) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        visible.current = entry.intersectionRatio >= 0.5;
+      },
+      { threshold: 0.5 }
+    );
+    io.observe(root);
+
+    const id = window.setInterval(() => {
+      if (!visible.current || engaged.current || document.hidden) return;
+      if (Date.now() < holdUntil.current) return;
+      if (root.querySelector('video[data-playing="true"]')) return;
+      move(1, { wrap: true, auto: true });
+    }, AUTOPLAY_MS);
+
+    return () => {
+      io.disconnect();
+      window.clearInterval(id);
+    };
+  }, [many, move]);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (!many || (e.key !== "ArrowRight" && e.key !== "ArrowLeft")) return;
@@ -126,8 +176,30 @@ export default function RoomCarousel({ media, swipeLabel }: { media: RoomMedia[]
     move(e.key === "ArrowRight" ? 1 : -1);
   };
 
+  const hold = () => {
+    engaged.current = true;
+  };
+  const release = () => {
+    engaged.current = false;
+    holdUntil.current = Date.now() + RESUME_MS;
+  };
+
   return (
-    <div data-carousel="" data-count={media.length} className={many ? "d-carousel" : "d-carousel d-carousel--single"} onKeyDown={onKeyDown}>
+    <div
+      ref={rootRef}
+      data-carousel=""
+      data-count={media.length}
+      data-autoplay={many ? "true" : "false"}
+      className={many ? "d-carousel" : "d-carousel d-carousel--single"}
+      onKeyDown={onKeyDown}
+      onPointerEnter={many ? hold : undefined}
+      onPointerLeave={many ? release : undefined}
+      onTouchStart={many ? hold : undefined}
+      onTouchEnd={many ? release : undefined}
+      onTouchCancel={many ? release : undefined}
+      onFocusCapture={many ? hold : undefined}
+      onBlurCapture={many ? release : undefined}
+    >
       <div className="d-carousel-viewport">
         <ul
           ref={trackRef}
