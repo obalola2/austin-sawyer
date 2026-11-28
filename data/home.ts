@@ -138,7 +138,17 @@ export const HOME = {
   social: {
     count: "500+ Traders",
     sub: "In the community",
-    /** Brand-colored placeholder circles. No stock photos. */
+    /**
+     * Team headshots, 96px face crops under /public/avatars. An empty list
+     * falls back to `placeholderAvatars` tinted circles.
+     */
+    avatars: [
+      { src: "/avatars/sawyer.jpg", alt: "Sawyer Oliphant" },
+      { src: "/avatars/brayden.jpg", alt: "Brayden Crabtree" },
+      { src: "/avatars/lucas.jpg", alt: "Lucas Hisle" },
+      { src: "/avatars/nathan.jpg", alt: "Nathan Sabbini" },
+      { src: "/avatars/jacob.jpg", alt: "Jacob Edwards" },
+    ] as { src: string; alt: string }[],
     placeholderAvatars: 5,
   },
 

@@ -132,9 +132,11 @@ export default async function HomePage() {
             {/* Social proof row */}
             <div data-section="social" className="d-social">
               <div className="d-avatars" aria-hidden="true">
-                {Array.from({ length: social.placeholderAvatars }, (_, i) => (
-                  <span key={i} />
-                ))}
+                {social.avatars.length > 0
+                  ? social.avatars.map((a) => (
+                      <Image key={a.src} src={a.src} alt="" width={96} height={96} sizes="26px" />
+                    ))
+                  : Array.from({ length: social.placeholderAvatars }, (_, i) => <span key={i} />)}
               </div>
               <div>
                 <p className="d-social-count">{social.count}</p>
