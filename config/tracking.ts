@@ -49,6 +49,14 @@ export const VENDORS = {
   iclosedConfirmationEmbed: process.env.NEXT_PUBLIC_ICLOSED_CONFIRMATION_EMBED === "true",
   vidalyticsEmbedId: process.env.NEXT_PUBLIC_VIDALYTICS_ID ?? "",
   vidalyticsAccountId: process.env.NEXT_PUBLIC_VIDALYTICS_ACCOUNT_ID ?? "",
+  /**
+   * The pre-call video in the header of /confirmed. The slot exists only when
+   * the embed id AND an account id are set. The account id is its own key, or
+   * the Step 1 one when the video lives in the same Vidalytics account.
+   */
+  vidalyticsConfirmedEmbedId: process.env.NEXT_PUBLIC_VIDALYTICS_CONFIRMED_ID ?? "",
+  vidalyticsConfirmedAccountId:
+    process.env.NEXT_PUBLIC_VIDALYTICS_CONFIRMED_ACCOUNT_ID || process.env.NEXT_PUBLIC_VIDALYTICS_ACCOUNT_ID || "",
   /** Scaffolded, OFF. Flip `enabled` AND set the id to go live. */
   tiktok: {
     enabled: false,

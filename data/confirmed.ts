@@ -1,7 +1,12 @@
 /**
  * CONFIRMED CONTENT, the one file to edit for /confirmed (also served at
- * /demo/confirmed): where iClosed sends an applicant right after they book
- * their call.
+ * /demo/confirmed): the pre-call page iClosed sends an applicant to right
+ * after they book.
+ *
+ * Only the copy that is /confirmed's own lives here. Everything the page
+ * shares with / is read from data/home.ts by the page and is NOT repeated in
+ * this file: the four call bullets (step2), the mentor block, the team, the
+ * included list, the student cards and the FAQ.
  *
  * Same rule as data/home.ts: a null is pending copy, and whatever depends on
  * it is not rendered. No em dashes, no brackets, no figures from the
@@ -9,87 +14,134 @@
  */
 
 export type ConfirmedFaq = { q: string; a: string | null };
-export type ConfirmedStep = { number: string; title: string; body: string; href: string | null };
+export type ConfirmedStep = { number: string; title: string; body: string };
+export type ConfirmedCard = { title: string; body: string };
+/** The guarantee block. The whole block is hidden while this is null. */
+export type ConfirmedGuarantee = { label: string; heading: string; body: string };
 
 export const CONFIRMED = {
+  /* ── header (dark green band) ──────────────────────────────────────────── */
+
   header: {
     label: "STRATEGY CALL",
     heading: "Your call is booked.",
-    sub: "Check your email and texts for the calendar invite. A member of the QuantFarming team will call you at that time.",
+    sub: "Before you go, two minutes on what happens next.",
+    /**
+     * The video under the sub renders only when
+     * NEXT_PUBLIC_VIDALYTICS_CONFIRMED_ID and the Vidalytics account id are
+     * set. Unset: no slot at all, not a placeholder.
+     */
+    callout: "Your slot is held once you accept the calendar invite. Unaccepted slots may be released to the next applicant.",
   },
 
-  /**
-   * The three-step strip under the header band. A step with `href` has its
-   * heading linked (step 2 goes back to the video on /).
-   */
-  steps: [
-    {
-      number: "01",
-      title: "Add it to your calendar",
-      body: "The invite is in your inbox and texts. Accept it so the time is blocked.",
-      href: null,
-    },
-    {
-      number: "02",
-      title: "Rewatch the training",
-      body: "Ten minutes before the call, so the Harvest Method is fresh.",
-      href: "/#step1",
-    },
-    {
-      number: "03",
-      title: "Show up ready",
-      body: "Quiet room, laptop if you have one, and your questions written down.",
-      href: null,
-    },
-  ] as ConfirmedStep[],
+  /* ── 01 · confirm your seat ────────────────────────────────────────────── */
 
-  /** The plain card shown unless NEXT_PUBLIC_ICLOSED_CONFIRMATION_EMBED is "true". */
-  invite: {
-    heading: "Check your invite",
-    body: "The calendar invite has your date, your time and the link to change it. If it hasn't arrived in a few minutes, look in your spam folder.",
-  },
-  /** The title of iClosed's own call-details widget, when that is shown instead. */
-  embedTitle: "Your call details",
-
-  call: {
-    heading: "What happens on your call",
-    intro: "We'll cover:",
-    /** The four bullets are data/home.ts step2.bullets. */
+  seat: {
+    number: "01",
+    label: "CONFIRM YOUR SEAT",
+    steps: [
+      {
+        number: "1",
+        title: "Check your email",
+        body: "The invite comes from QuantFarming. If it isn't in your inbox, check spam and promotions.",
+      },
+      {
+        number: "2",
+        title: "Accept the invite",
+        body: "Click Yes so the time is blocked and reminders are set.",
+      },
+      {
+        number: "3",
+        title: "Be ready at the time",
+        body: "A member of the team calls the number you gave us. Quiet room, phone on, questions written down.",
+      },
+    ] as ConfirmedStep[],
+    /**
+     * The title of iClosed's own call-details widget, shown under the steps
+     * only when NEXT_PUBLIC_ICLOSED_CONFIRMATION_EMBED is "true".
+     */
+    embedTitle: "Your call details",
   },
 
-  before: {
-    heading: "Before your call",
-    phoneOn: "Keep your phone on, and pick up if an Arizona number you don't recognize calls.",
-    /** "<watchLead> <link>." The link goes back to the video on /. */
-    watchLead: "Skipped ahead in the training?",
-    watchLink: "Watch it again",
-    watchHref: "/#step1",
-    broker: "Have your current broker and platform situation ready, so we can start from where you are.",
-    /** The line printed before the number. */
-    saveNumberLead: "Save our number:",
-    /** CONFIRM: the number the team calls from. Null: the line is not rendered. */
-    number: null as string | null,
+  /* ── 02 · what we'll cover (intro and bullets: data/home.ts step2) ─────── */
+
+  cover: {
+    number: "02",
+    label: "WHAT WE'LL COVER",
   },
+
+  /* ── 03 · due diligence ────────────────────────────────────────────────── */
 
   /**
    * Rendered only when the FACTSHEET_PUBLIC env is "true". The button goes to
    * app/api/factsheet, which serves the file only under the same flag. No
-   * figures from the file, ever.
+   * figures and no excerpts from the file on the page, ever.
    */
   factsheet: {
+    number: "03",
     label: "DUE DILIGENCE",
-    heading: "Nine Systematic Strategies",
-    body: "The complete four-page factsheet, including the full disclosures and risk disclosure statement. Read it before the call.",
-    button: "Download the factsheet (PDF)",
+    heading: "Nine Systematic Strategies, the factsheet",
+    body: "The strategy descriptions and methodology, for your own review before the call.",
+    button: "Download the factsheet",
     href: "/api/factsheet",
     fileName: "QuantFarming-Nine-Systematic-Strategies-Factsheet.pdf",
-    disclaimer:
-      "Hypothetical back-tested performance, not an actual trading record. Past performance, whether actual or simulated, is neither an indication nor a guarantee of future results. Trading is leveraged and carries a substantial risk of loss of capital.",
   },
 
+  /* ── 04 · your account, your control ───────────────────────────────────── */
+
+  control: {
+    number: "04",
+    label: "YOUR ACCOUNT, YOUR CONTROL",
+    heading: "Your money never leaves your account.",
+    cards: [
+      {
+        title: "Your own brokerage",
+        body: "The optional automated strategies run in a US regulated brokerage account in your name.",
+      },
+      {
+        title: "Connected by API",
+        body: "Software places trades through the broker's API. QuantFarming never holds client funds.",
+      },
+      {
+        title: "You decide when to go live",
+        body: "Practice on a simulated account first. When to trade live, and with how much, is always your decision.",
+      },
+    ] as ConfirmedCard[],
+  },
+
+  /* ── 05 · who you'll learn from (the block itself: data/home.ts mentor, team) */
+
+  mentor: {
+    number: "05",
+    label: "WHO YOU'LL LEARN FROM",
+  },
+
+  /* ── 06 · what's included (label, heading, list: data/home.ts included) ── */
+
+  included: {
+    number: "06",
+  },
+
+  /* ── guarantee ─────────────────────────────────────────────────────────── */
+
+  /** CONFIRM with Sawyer: the guarantee and refund terms. Do not invent one. Hidden until then. */
+  guarantee: null as ConfirmedGuarantee | null,
+
+  /* ── 07 · students (label, heading, cards: data/home.ts students) ──────── */
+
+  students: {
+    number: "07",
+  },
+
+  /* ── 08 · questions before the call ────────────────────────────────────── */
+
   faq: {
-    heading: "Questions before the call",
-    /** An item with no answer is dropped. */
+    number: "08",
+    label: "QUESTIONS BEFORE THE CALL",
+    /**
+     * These come first; the answered items of data/home.ts faq follow. An
+     * item with no answer is dropped.
+     */
     items: [
       {
         q: "Who will call me?",
@@ -106,6 +158,11 @@ export const CONFIRMED = {
     ] as ConfirmedFaq[],
   },
 
-  /** The one line above the footer. Null: not rendered. */
-  closing: "Looking forward to it. Nobody here learns alone." as string | null,
+  /* ── closer (dark band) ────────────────────────────────────────────────── */
+
+  closer: {
+    heading: "See you on the call.",
+    body: "An honest look at where you are, what the Harvest Method would change, and whether it's a fit. No pressure. Trading involves risk.",
+    line: "Looking forward to it. Nobody here learns alone.",
+  },
 };

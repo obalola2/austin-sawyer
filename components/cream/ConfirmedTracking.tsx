@@ -15,8 +15,9 @@
 // `<lead_id>-Schedule` (the id the iClosed webhook and the Close relay use,
 // so Meta counts one), and GA4 `confirmed_view`. No Lead here.
 //
-// With NEXT_PUBLIC_ICLOSED_CONFIRMATION_EMBED=true the children (the plain
-// "check your invite" card) are replaced by iClosed's call-details widget. It
+// It prints nothing, except with NEXT_PUBLIC_ICLOSED_CONFIRMATION_EMBED=true
+// and a booking in the query: then iClosed's call-details widget is rendered
+// where this component sits (under the three steps of section 01). The widget
 // reads the booking from the query, which step 2 has removed from the page
 // URL, so the original query is handed to it on its own data-url instead.
 
@@ -38,13 +39,7 @@ function restoreCookie(name: "_fbc" | "_fbp", value: string | null): void {
   document.cookie = `${name}=${value}; expires=${expires}; path=/; SameSite=Lax${secure}`;
 }
 
-export default function ConfirmedTracking({
-  embedTitle,
-  children,
-}: {
-  embedTitle: string;
-  children: React.ReactNode;
-}) {
+export default function ConfirmedTracking({ embedTitle }: { embedTitle: string }) {
   const [embedUrl, setEmbedUrl] = useState<string | null>(null);
 
   useEffect(() => {
@@ -80,7 +75,7 @@ export default function ConfirmedTracking({
     }
   }, []);
 
-  if (!embedUrl) return <>{children}</>;
+  if (!embedUrl) return null;
 
   return (
     <>

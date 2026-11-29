@@ -1,5 +1,3 @@
-import { existsSync } from "node:fs";
-import { join } from "node:path";
 import type { Metadata, Viewport } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -9,10 +7,10 @@ import ApplicationForm from "@/components/cream/ApplicationForm";
 import ApplyCta from "@/components/cream/ApplyCta";
 import CreamTheme from "@/components/cream/CreamTheme";
 import HarvestIllustration from "@/components/cream/HarvestIllustration";
+import { Arrow, FaqList, MentorBlock, StudentCards, TeamGrid, answeredFaq, completeStudentCards, filled, shownTeamMembers } from "@/components/cream/HomeBlocks";
 import RoomCarousel from "@/components/cream/RoomCarousel";
 import SiteFooter from "@/components/cream/SiteFooter";
 import StickyBar from "@/components/cream/StickyBar";
-import StudentVideo from "@/components/cream/StudentVideo";
 import { APPLY_ID, STEP1_ID } from "@/components/cream/ids";
 import { APPLICATION_PROVIDER, BRAND, type HomeCtaSource } from "@/config/tracking";
 import { HOME } from "@/data/home";
@@ -31,6 +29,9 @@ import { currentOffer } from "@/lib/offer-state";
 // sticky bar below 1024px. There, the room, included, selective and FAQ CTAs
 // are hidden (showOn="desktop"): Step 1, the sticky bar and the closer carry
 // the page.
+//
+// The mentor block, team grid, student cards and FAQ list are shared with
+// /confirmed (components/cream/HomeBlocks.tsx).
 //
 // PENDING COPY: anything null in data/home.ts is not rendered (a block
 // without its required copy, a list item without its text, a section with
@@ -56,14 +57,6 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
 };
-
-function Arrow() {
-  return (
-    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M4 12h16M14 6l6 6-6 6" />
-    </svg>
-  );
-}
 
 /**
  * A CTA with the offer line under it, centered. Used by Step 1 and every
@@ -95,8 +88,6 @@ function CtaBlock({
   );
 }
 
-const filled = (items: (string | null)[]): string[] => items.filter((i): i is string => i !== null);
-
 /** Prints `cadence` at the {cadence} token, or drops the token and the space before it. */
 function withCadence(body: string, cadence: string | null): string {
   return cadence ? body.replace("{cadence}", cadence) : body.replace(/\s*\{cadence\}/, "");
@@ -110,17 +101,13 @@ export default async function HomePage() {
   const roomItems = filled(room.items);
   const harvestCards = harvest.cards.every((c) => c.body !== null) ? harvest.cards : [];
   const includedItems = filled(included.items);
-  const studentCards = students.cards.filter(
-    (c) => c.quote !== null && c.name !== null && c.started !== null && c.now !== null && c.video !== null
-  );
-  const teamMembers = team.members.filter((m) => m.name !== null && m.photo !== null);
+  const studentCards = completeStudentCards();
+  const teamMembers = shownTeamMembers();
   const fitCards = [
     { ...selective.yes, items: filled(selective.yes.items), tone: "yes" },
     { ...selective.no, items: filled(selective.no.items), tone: "no" },
   ].filter((c) => c.items.length > 0);
-  const faqItems = faq.items.filter((i) => i.a !== null);
-  // The photo slot stays empty until the file is actually in /public.
-  const hasMentorPhoto = existsSync(join(process.cwd(), "public", mentor.photo));
+  const faqItems = answeredFaq();
 
   return (
     <CreamTheme>
@@ -329,23 +316,7 @@ export default async function HomePage() {
                 {`${students.heading} `}
                 <em>{students.headingEm}</em>
               </h2>
-              <ul className="d-cards d-cards--3 d-students">
-                {studentCards.map((c) => (
-                  <li key={c.name} className="d-card d-student">
-                    <StudentVideo src={c.video!} poster={c.poster} name={c.name!} />
-                    <blockquote>{c.quote}</blockquote>
-                    <p className="d-student-who">
-                      <b>{c.name}</b>
-                      {` · Started: ${c.started} `}
-                      <Arrow />
-                      {` Now: ${c.now}`}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-              <p data-disclaimer="" className="d-fine">
-                {students.disclaimer}
-              </p>
+              <StudentCards cards={studentCards} />
             </div>
           </section>
         ) : null}
@@ -354,35 +325,7 @@ export default async function HomePage() {
         <section data-section="mentor" className="d-section">
           <div className="d-wrap">
             <p className="d-label">{`${mentor.number} · ${mentor.label}`}</p>
-            <div className="d-mentor">
-              <div className="d-mentor-aside">
-                {hasMentorPhoto ? (
-                  <Image src={mentor.photo} alt={mentor.photoAlt} width={mentor.photoWidth} height={mentor.photoHeight} sizes="(min-width: 1024px) 420px, (min-width: 768px) 40vw, (min-width: 640px) 420px, calc(100vw - 48px)" />
-                ) : null}
-                <figure className="d-quote">
-                  <blockquote>{mentor.quote}</blockquote>
-                  <figcaption>{mentor.quoteBy}</figcaption>
-                </figure>
-              </div>
-              <div className="d-mentor-story">
-                <h2 className="d-h2">
-                  {`${mentor.heading} `}
-                  <em>{mentor.headingEm}</em>
-                </h2>
-                {mentor.paragraphs?.map((p) => (
-                  <p key={p}>{p}</p>
-                ))}
-                {mentor.strong ? (
-                  <p>
-                    <strong>{mentor.strong}</strong>
-                  </p>
-                ) : null}
-                <p className="d-signature">
-                  <b>{mentor.name}</b>
-                  <span>{mentor.role}</span>
-                </p>
-              </div>
-            </div>
+            <MentorBlock />
           </div>
         </section>
 
@@ -393,16 +336,7 @@ export default async function HomePage() {
               <p className="d-label">{team.label}</p>
               <h2 className="d-h2">{team.heading}</h2>
               {team.body ? <p className="d-lede">{team.body}</p> : null}
-              <ul className="d-cards d-cards--4 d-team">
-                {teamMembers.map((m) => (
-                  <li key={m.role} className="d-card">
-                    <Image src={m.photo!} alt={m.name!} width={440} height={517} sizes="(min-width: 768px) 260px, 45vw" />
-                    <h3>{m.name}</h3>
-                    <p className="d-team-role">{m.role}</p>
-                    {m.bio ? <p>{m.bio}</p> : null}
-                  </li>
-                ))}
-              </ul>
+              <TeamGrid members={teamMembers} />
             </div>
           </section>
         ) : null}
@@ -438,14 +372,7 @@ export default async function HomePage() {
           <section data-section="faq" className="d-section d-section--band">
             <div className="d-wrap">
               <h2 className="d-h2">{faq.heading}</h2>
-              <dl className="d-faq">
-                {faqItems.map((item) => (
-                  <div key={item.q}>
-                    <dt>{item.q}</dt>
-                    <dd>{item.lead ? `${item.lead} ${item.a}` : item.a}</dd>
-                  </div>
-                ))}
-              </dl>
+              <FaqList items={faqItems} />
               <CtaBlock source="faq" label={HOME.cta} line={offer.faqLine} showOn="desktop" />
             </div>
           </section>

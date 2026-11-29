@@ -40,7 +40,7 @@ in `app/confirmed/page.tsx`).
 | `NEXT_PUBLIC_GTM_ID` | Google Tag Manager container (GTM-…), optional. Shares the page's dataLayer, so every `track()` event is a GTM trigger. **Never** add a GA4 config tag or a Meta pixel tag inside it: the page fires both directly with event_ids and a copy would double-count and break CAPI dedupe. | public |
 | `NEXT_PUBLIC_ICLOSED_URL` | the iClosed event URL embedded in Step 2 on `/`; unset → "Applications open soon." in the form column | public |
 | `ICLOSED_WEBHOOK_TOKEN` | a long random string you choose; goes on the iClosed webhook URL as `?token=` (§6). Unset → the route answers 401 | **server only** |
-| `NEXT_PUBLIC_ICLOSED_CONFIRMATION_EMBED` | `true` → `/confirmed` shows iClosed's call-details widget instead of the plain "check your invite" card | public |
+| `NEXT_PUBLIC_ICLOSED_CONFIRMATION_EMBED` | `true` → `/confirmed` shows iClosed's call-details widget under the three steps of section 01 (nothing is shown there otherwise) | public |
 | `NEXT_PUBLIC_TYPEFORM_ID` | only while `APPLICATION_PROVIDER` is `"typeform"`: the inline application Typeform. Still accepted by the Typeform webhook when set | public + server (webhook gate) |
 | `NEXT_PUBLIC_TYPEFORM_ENDING_QUALIFIED_REF` | only with the Typeform provider: the `ref` of that form's QUALIFIED ending | public + server (webhook) |
 | `NEXT_PUBLIC_TYPEFORM_ID_BIO` | the separate bio form opened from `/bio` | public + server (webhook gate) |
@@ -49,7 +49,9 @@ in `app/confirmed/page.tsx`).
 | `CLOSE_WEBHOOK_SIGNATURE_KEY` | printed once by `npm run close:register` | **server only** |
 | `NEXT_PUBLIC_VIDALYTICS_ID` | the Step 1 video on `/`: embed snippet `vidalytics_embed_{ID}` | public |
 | `NEXT_PUBLIC_VIDALYTICS_ACCOUNT_ID` | same snippet, `/embeds/{ACCOUNT}/{ID}/`; both or neither | public |
-| `FACTSHEET_PUBLIC` | `true` shows the factsheet card on `/confirmed` AND lets `/api/factsheet` serve the file (404 otherwise). Default off | server |
+| `NEXT_PUBLIC_VIDALYTICS_CONFIRMED_ID` | the pre-call video in the header of `/confirmed`. Unset → no video slot at all | public |
+| `NEXT_PUBLIC_VIDALYTICS_CONFIRMED_ACCOUNT_ID` | its account id; optional, falls back to `NEXT_PUBLIC_VIDALYTICS_ACCOUNT_ID` | public |
+| `FACTSHEET_PUBLIC` | `true` shows section 03 (due diligence) on `/confirmed` AND lets `/api/factsheet` serve the file (404 otherwise). Default off | server |
 | `META_GRAPH_API_URL` | tests only: points the CAPI sender at a local mock. Never set it in Vercel | server, tests |
 | `NEXT_PUBLIC_SITE_URL` | `https://apply.quantfarmingteam.io` | public + server |
 | `NEXT_PUBLIC_TIKTOK_PIXEL_ID` | TikTok Events Manager, **OFF** | public |
@@ -136,7 +138,7 @@ into CAPI `fn` / `ln` for better match quality.
 |---|---|---|---|---|
 | `PageView` | every route | standard | ✓ | `once()` per page load |
 | `ViewContent` | `/`, `/bio`, `/confirmed`, `/thank-you` | standard | ✓ | `/`: Step 1 video frame ≥50% visible, `content_name: vsl`; `/bio`: hero CTA block ≥50% visible, `content_name: bio`; `/confirmed`: on load, `content_name: confirmed`; `/thank-you`: on load, `content_name: thank_you` |
-| `vsl_play` | `/` | custom | ✓ | first `play` on the Vidalytics `<video>`; never on `/bio`, `/bio/thank-you`, `/confirmed` or `/thank-you` (no video). Vidalytics' own native pixel stays OFF |
+| `vsl_play` | `/` | custom | ✓ | first `play` on the Vidalytics `<video>`; never on `/bio`, `/bio/thank-you` or `/thank-you` (no video), and never on `/confirmed` (its header video is mounted untracked). Vidalytics' own native pixel stays OFF |
 | `vsl_watch_25/50/75/100` | `/` | custom | ✓ | `timeupdate` ratio; 100 at ≥95% or `ended` |
 | `cta_click` | `/`, `/bio` | custom, sent as **`CtaClick`** | ✓ (`cta_click`) | Meta gets the custom event `CtaClick` (`META_EVENT_NAME`), browser only, no CAPI twin; GA4 and the dataLayer keep `cta_click`. On `/`: `cta_source` is the button itself, `step1 \| room \| included \| selective \| faq \| closer \| sticky`; `ig_bio` on `/bio` with `cta_button: nav \| hero` |
 | `application_start` | `/bio` (and `/` with the Typeform provider) | custom | ✓ | popup `onReady`; inline Typeform `onStarted`. Not available with iClosed |
@@ -448,12 +450,27 @@ browser `Schedule` with `<lead_id>-Schedule` when `lead_id` is present, and
 GA4 `confirmed_view`. No Lead. `lib/attribution.ts` stores the path only as
 `landing_path` on this page, never its query. With
 `NEXT_PUBLIC_ICLOSED_CONFIRMATION_EMBED=true` and a booking in the query
-(`invitee_uuid`), the plain "check your invite" card is replaced by iClosed's
-`call-details-widget`, which is handed the original query on its own
-`data-url`. `noindex`, canonical `/confirmed`. Under the header band the
-page prints a three-step strip (add it to your calendar · rewatch the
-training · show up ready) and, above the footer, one closing line; both come
-from `data/confirmed.ts`.
+(`invitee_uuid`), iClosed's `call-details-widget` is rendered under the three
+steps of section 01 and handed the original query on its own `data-url`.
+`noindex`, canonical `/confirmed`.
+
+The page itself is the full pre-call page, on the same shell and footer as
+`/`: header band (label, h1, sub, video, held-slot callout) · 01 confirm your
+seat · 02 what we'll cover · 03 due diligence · 04 your account, your control
+· 05 who you'll learn from · 06 what's included · guarantee · 07 students ·
+08 questions before the call · closer (dark band). No Apply CTA and no sticky
+bar. Its own copy is `data/confirmed.ts`; the four call bullets, the mentor
+block, the team grid, the included list, the student cards and the FAQ are
+read from `data/home.ts` through `components/cream/HomeBlocks.tsx`, so `/`
+and `/confirmed` cannot drift. Four parts are gated and simply absent until
+switched on (the section numbers are fixed, so a hidden section leaves a gap):
+
+| Part | Unlocked by |
+|---|---|
+| header video | `NEXT_PUBLIC_VIDALYTICS_CONFIRMED_ID` (+ an account id), then a redeploy. Mounted with `tracked={false}`: no `vsl_play` / `vsl_watch_*`. Keep Vidalytics' native pixel OFF on that embed |
+| 03 due diligence | `FACTSHEET_PUBLIC=true`, then a redeploy |
+| guarantee | `guarantee` in `data/confirmed.ts` set to `{ label, heading, body }` |
+| 07 students | one complete card in `data/home.ts` `students` (the same switch as on `/`) |
 
 **`/thank-you`**: where iClosed sends an applicant who completed the form
 but did not book (set it as the disqualified redirect in iClosed). Same shell
@@ -477,8 +494,8 @@ and adding its entry to `ROOM_MEDIA`.
 
 **Factsheet.** The file is `private/factsheet.pdf`, outside `/public`, so it
 has no URL of its own. `app/api/factsheet` serves it, whole and unaltered,
-only while `FACTSHEET_PUBLIC=true`; otherwise 404. The card on `/confirmed`
-is gated by the same flag.
+only while `FACTSHEET_PUBLIC=true`; otherwise 404. Section 03 on `/confirmed`
+is gated by the same flag, and prints no figure and no excerpt from the file.
 
 ### Typeform (kept behind the switch)
 
@@ -493,7 +510,8 @@ written for a booking flow.
 
 **Video.** Step 1 uses `NEXT_PUBLIC_VIDALYTICS_ID` +
 `NEXT_PUBLIC_VIDALYTICS_ACCOUNT_ID` through `VideoPlayer`, loaded after
-hydration, 16:9, reporting `vsl_play` / `vsl_watch_*`.
+hydration, 16:9, reporting `vsl_play` / `vsl_watch_*`. The header of `/confirmed`
+uses the same player for `NEXT_PUBLIC_VIDALYTICS_CONFIRMED_ID`, untracked.
 
 **Retired.** `/demo` → 308 `/` (query string preserved); `/demo/thank-you` →
 308 `/thank-you`; `/webinar` and `/webinar/thank-you` → 308 `/`
@@ -526,8 +544,8 @@ npm test
 #    section and its copy against data/home.ts, pending blocks OFF, the inline form column,
 #    every CTA and its cta_source, the offer copy against data/offer.ts, the dollar and
 #    percent guard, no bracket and no em dash. The offer clock is unit-tested on both sides
-#    of the deadline. For /confirmed: every block, the three-step strip, the closing line, the
-#    factsheet card OFF, the /demo/confirmed alias. For /thank-you: the shell, the card, no
+#    of the deadline. For /confirmed: every section against its data, the gated ones OFF (video,
+#    due diligence, guarantee, students), no CTA, the tracking order, the /demo/confirmed alias. For /thank-you: the shell, the card, no
 #    personal data echoed, the tracking order. Plus the /demo and /webinar redirects, the
 #    icons and the share image, sitemap and robots, the cream legal pages, and that the
 #    factsheet has no public URL (404 with the flag off).

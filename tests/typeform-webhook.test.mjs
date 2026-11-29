@@ -428,7 +428,7 @@ describe("routes (production build)", () => {
       // Each assertion pairs the data's state with the page, so filling a
       // null turns the block on and this test says exactly which one moved.
       const off = (cond, re, what) => (cond ? assert.doesNotMatch(html, re, what) : assert.match(html, re, what));
-      off(HOME.students.cards.every((c) => c.quote === null || c.video === null), /data-section="students"|Real Students|Individual results vary|Jacob/, "students section");
+      off(HOME.students.cards.every((c) => c.quote === null || c.video === null), /data-section="students"|Real Students|Individual results vary|d-student/, "students section");
       off(HOME.team.members.every((m) => m.name === null || m.photo === null), /data-section="team"|Meet the QuantFarming Team/, "team section");
       for (const m of HOME.team.members.filter((m) => m.name !== null && m.photo !== null)) {
         assert.ok(html.includes(`<h3>${esc(m.name)}</h3>`), m.name);
@@ -547,79 +547,148 @@ describe("routes (production build)", () => {
     });
   });
 
-  describe("/confirmed (the post-booking page, and its /demo/confirmed alias)", () => {
-    let html;
+  describe("/confirmed (the pre-call page, and its /demo/confirmed alias)", () => {
+    let html, main;
+    const section = (name) => {
+      const m = main.match(new RegExp(`<section data-section="${name}"[\\s\\S]*?</section>`));
+      assert.ok(m, `section ${name} is on the page`);
+      return m[0];
+    };
     before(async () => {
       const r = await get("/confirmed?lead_id=11111111-2222-4333-8444-555555555555&Invitee_email=someone%40example.com");
       assert.equal(r.status, 200);
       html = r.html.replaceAll("<!-- -->", "");
+      main = html.match(/<main[\s\S]*?<\/main>/)[0];
     });
-    it("header band: Your call is booked, the invite line; none of the review-queue copy", () => {
-      const head = html.match(/<header class="d-confirm-head"[\s\S]*?<\/header>/)[0];
-      assert.ok(head.includes(`<h1 class="d-h1">Your call is booked.</h1>`));
-      has(head, "Check your email and texts for the calendar invite. A member of the QuantFarming team will call you at that time.");
-      assert.doesNotMatch(html, /review queue|within one business day|We review your application/i);
+    it("header band: STRATEGY CALL, Your call is booked, the two-minutes line, the held-slot callout; none of the old copy", () => {
+      const head = html.match(/<header class="d-confirm-head[^"]*"[\s\S]*?<\/header>/)[0];
+      assert.ok(head.includes(`<p class="d-label">STRATEGY CALL</p><h1 class="d-h1">Your call is booked.</h1><p class="d-confirm-sub">Before you go, two minutes on what happens next.</p>`));
+      assert.ok(head.includes(`<p data-callout="" class="d-prep-callout">Your slot is held once you accept the calendar invite. Unaccepted slots may be released to the next applicant.</p>`));
+      assert.doesNotMatch(html, /review queue|within one business day|We review your application|Check your invite|Rewatch the training|Save our number/i);
     });
-    it("three-step strip right after the header band: gold numerals 01 02 03, the three headings and bodies, step 2 linked to /#step1", () => {
-      const sec = html.match(/<section data-section="steps"[\s\S]*?<\/section>/)[0];
-      assert.ok(html.indexOf("</header>") < html.indexOf('data-section="steps"') && html.indexOf('data-section="steps"') < html.indexOf('data-section="invite"'), "between the header band and the invite card");
-      assert.deepEqual([...sec.matchAll(/<li><span class="d-strip-number" aria-hidden="true">(\d\d)<\/span><h2>(.*?)<\/h2><p>([^<]*)<\/p><\/li>/g)].map((m) => [m[1], m[2], m[3]]), [
-        ["01", "Add it to your calendar", "The invite is in your inbox and texts. Accept it so the time is blocked."],
-        ["02", `<a href="/#step1">Rewatch the training</a>`, "Ten minutes before the call, so the Harvest Method is fresh."],
-        ["03", "Show up ready", "Quiet room, laptop if you have one, and your questions written down."],
+    it("the header video slot is absent (not a placeholder) while NEXT_PUBLIC_VIDALYTICS_CONFIRMED_ID is unset", () => {
+      assert.equal(process.env.NEXT_PUBLIC_VIDALYTICS_CONFIRMED_ID || "", "", "this suite assumes the confirmed video id is not set at build");
+      assert.doesNotMatch(html, /data-video-slot|d-prep-video|vsl-frame|player-frame|vidalytics|Video placeholder/i);
+    });
+    it("section order, with the gated ones absent: 01, 02, 04, 05, 06, 08, closer; no 03, no guarantee, no 07", () => {
+      assert.deepEqual([...main.matchAll(/<section data-section="([^"]*)"/g)].map((m) => m[1]), ["seat", "cover", "control", "mentor", "included", "faq", "closer"]);
+      assert.deepEqual(
+        [...main.matchAll(/class="d-label">(\d\d) · ([^<]*)</g)].map((m) => `${m[1]} ${m[2]}`),
+        ["01 CONFIRM YOUR SEAT", "02 WHAT WE&#x27;LL COVER", "04 YOUR ACCOUNT, YOUR CONTROL", "05 WHO YOU&#x27;LL LEARN FROM", "06 WHAT&#x27;S INCLUDED", "08 QUESTIONS BEFORE THE CALL"]
+      );
+    });
+    it("01 confirm your seat: three numbered steps, in order, and only the server-side markup (the iClosed embed is opt-in, client side)", () => {
+      const sec = section("seat");
+      assert.deepEqual([...sec.matchAll(/<li class="d-card"><span class="d-prep-number" aria-hidden="true">(\d)<\/span><h3>([^<]*)<\/h3><p>([^<]*)<\/p><\/li>/g)].map((m) => [m[1], m[2], m[3]]), [
+        ["1", "Check your email", esc("The invite comes from QuantFarming. If it isn't in your inbox, check spam and promotions.")],
+        ["2", "Accept the invite", "Click Yes so the time is blocked and reminders are set."],
+        ["3", "Be ready at the time", "A member of the team calls the number you gave us. Quiet room, phone on, questions written down."],
       ]);
-      assert.equal(CONFIRMED.steps.length, 3);
-    });
-    it("one closing line, after the FAQ and above the footer", () => {
-      assert.ok(html.includes(`<p data-closing="" class="d-confirm-closing">Looking forward to it. Nobody here learns alone.</p>`));
-      assert.ok(html.indexOf('data-section="faq"') < html.indexOf("data-closing") && html.indexOf("data-closing") < html.indexOf("<footer"));
-    });
-    it("the plain check-your-invite card is what the server prints (the iClosed embed is opt-in, client side)", () => {
-      const sec = html.match(/<section data-section="invite"[\s\S]*?<\/section>/)[0];
-      has(sec, "Check your invite");
+      assert.equal(CONFIRMED.seat.steps.length, 3);
       assert.doesNotMatch(html, /call-details-widget|app\.iclosed\.io/);
     });
-    it("What happens on your call: the four Step 2 bullets", () => {
-      const sec = html.match(/<section data-section="call"[\s\S]*?<\/section>/)[0];
-      has(sec, "What happens on your call");
+    it("02 what we'll cover: the four Step 2 bullets, read from data/home.ts", () => {
+      const sec = section("cover");
+      has(sec, HOME.step2.intro);
       assert.deepEqual([...sec.matchAll(/<li>([^<]*)<\/li>/g)].map((m) => m[1]), HOME.step2.bullets.map(esc));
+      assert.equal(HOME.step2.bullets.length, 4);
     });
-    it("Before your call: phone on for an Arizona number, watch again links to /#step1, broker situation; the number line hidden while unset", () => {
-      const sec = html.match(/<section data-section="before"[\s\S]*?<\/section>/)[0];
-      has(sec, "Keep your phone on, and pick up if an Arizona number you don't recognize calls.");
-      assert.match(sec, /<a href="\/#step1">Watch it again<\/a>/);
-      has(sec, "Have your current broker and platform situation ready");
-      assert.equal(CONFIRMED.before.number, null);
-      assert.doesNotMatch(html, /data-save-number|Save our number/);
+    it("03 due diligence is OFF unless FACTSHEET_PUBLIC is set; the card copy carries no figure and no excerpt", () => {
+      assert.doesNotMatch(html, /data-section="factsheet"|\/api\/factsheet|factsheet\.pdf|DUE DILIGENCE|Nine Systematic Strategies/);
+      const { number, label, heading, body, button, href, fileName, ...rest } = CONFIRMED.factsheet;
+      assert.deepEqual([number, label, heading, body, button, href], ["03", "DUE DILIGENCE", "Nine Systematic Strategies, the factsheet", "The strategy descriptions and methodology, for your own review before the call.", "Download the factsheet", "/api/factsheet"]);
+      assert.match(fileName, /\.pdf$/);
+      assert.deepEqual(rest, {}, "nothing else is printed on the card");
     });
-    it("factsheet card is OFF unless FACTSHEET_PUBLIC is set; no figure from the factsheet either way", () => {
-      assert.doesNotMatch(html, /data-section="factsheet"|\/api\/factsheet|factsheet\.pdf/);
-      assert.equal(CONFIRMED.factsheet.href, "/api/factsheet");
-      assert.doesNotMatch(text(html.replace(FOOTER, "")), /[$%]/);
+    it("04 your account, your control: the h2 and three cards", () => {
+      const sec = section("control");
+      assert.match(sec, /<h2 id="control-title" class="d-h2">Your money never leaves your account\.<\/h2>/);
+      assert.deepEqual([...sec.matchAll(/<li class="d-card"><h3>([^<]*)<\/h3><p>([^<]*)<\/p><\/li>/g)].map((m) => [m[1], m[2]]), [
+        ["Your own brokerage", "The optional automated strategies run in a US regulated brokerage account in your name."],
+        ["Connected by API", esc("Software places trades through the broker's API. QuantFarming never holds client funds.")],
+        ["You decide when to go live", "Practice on a simulated account first. When to trade live, and with how much, is always your decision."],
+      ]);
     });
-    it("FAQ: who will call, the call is free, how to reschedule", () => {
-      const sec = html.match(/<section data-section="faq"[\s\S]*?<\/section>/)[0];
+    it("05 who you'll learn from: the same mentor block and team grid as /", async () => {
+      const sec = section("mentor");
+      const home = (await get("/")).html.replaceAll("<!-- -->", "");
+      const mentorOf = (h) => h.match(/<div class="d-mentor">[\s\S]*?<p class="d-signature">[\s\S]*?<\/p><\/div><\/div>/)[0];
+      const teamOf = (h) => h.match(/<ul class="d-cards d-cards--4 d-team">[\s\S]*?<\/ul>/)?.[0] ?? null;
+      assert.equal(mentorOf(sec), mentorOf(home));
+      has(sec, HOME.mentor.quote);
+      has(sec, HOME.mentor.strong);
+      assert.equal(teamOf(sec), teamOf(home), "the team grid is on /confirmed exactly when it is on /");
+      assert.ok(teamOf(sec), "the team renders today");
+      for (const m of HOME.team.members) has(sec, m.name);
+    });
+    it("06 what's included: the HOME.included list, in the dash list", () => {
+      const sec = section("included");
+      assert.match(sec, /<ul class="d-dashlist">/);
+      assert.deepEqual([...sec.matchAll(/<li>([^<]*)<\/li>/g)].map((m) => m[1]), HOME.included.items.filter((i) => i !== null).map(esc));
+    });
+    it("guarantee and 07 students stay hidden until their copy exists", () => {
+      assert.equal(CONFIRMED.guarantee, null);
+      assert.doesNotMatch(main, /data-section="guarantee"|d-guarantee|guarantee/i);
+      assert.equal(HOME.students.cards.filter((c) => c.quote && c.name && c.started && c.now && c.video).length, 0);
+      assert.doesNotMatch(html, /data-section="students"|d-student|Real Students/);
+    });
+    it("08 questions before the call: who calls, cost, reschedule first, then the answered FAQ from /", () => {
+      const sec = section("faq");
+      const fromHome = HOME.faq.items.filter((i) => i.a !== null).map((i) => [esc(i.q), esc(i.lead ? `${i.lead} ${i.a}` : i.a)]);
       assert.deepEqual([...sec.matchAll(/<dt>([^<]*)<\/dt><dd>([^<]*)<\/dd>/g)].map((m) => [m[1], m[2]]), [
         ["Who will call me?", "A member of the QuantFarming team, at the time you booked."],
         ["Is there a cost for the call?", esc("No. The call is free and there's no obligation.")],
         ["What if I need to reschedule?", "Use the link in your confirmation email."],
+        ...fromHome,
       ]);
+      assert.ok(fromHome.length >= 6);
+      assert.doesNotMatch(sec, /Is there a guarantee\?/);
     });
-    it("cream theme, the same footer as /, no form, no video, the query's personal data is not echoed into the HTML, noindex", async () => {
+    it("closer (dark band): See you on the call, the honest-look line, the sign-off; last thing before the footer", () => {
+      const sec = section("closer");
+      assert.match(sec, /^<section data-section="closer" class="d-band">/);
+      assert.ok(sec.includes(`<h2 class="d-h2">See you on the call.</h2>`));
+      has(sec, "An honest look at where you are, what the Harvest Method would change, and whether it's a fit. No pressure. Trading involves risk.");
+      assert.ok(sec.includes(`<p data-closing="" class="d-prep-signoff">Looking forward to it. Nobody here learns alone.</p>`));
+      assert.ok(html.indexOf('data-section="faq"') < html.indexOf('data-section="closer"') && html.indexOf('data-section="closer"') < html.indexOf("<footer"));
+    });
+    it("no Apply CTA, no sticky bar, no form, no button anywhere: they are already booked", () => {
+      assert.doesNotMatch(html, /data-cta=|d-sticky|data-sticky-line|data-offer-line|data-application-form|<form|<button|<iframe|href="[^"]*#apply"/i);
+      assert.ok(!text(html).includes(HOME.cta));
+      assert.doesNotMatch(text(html), /Black Friday/i);
+    });
+    it("cream theme, the same footer as /, the query's personal data is not echoed, no bracket, no em dash, no $ or %, noindex", async () => {
       assert.match(html, /<div class="[^"]*\bdemo\b[^"]*">/);
+      assert.match(html, /name="theme-color" content="#163B2D"/);
       const home = (await get("/")).html.replaceAll("<!-- -->", "");
       assert.equal(html.match(FOOTER)[0], home.match(FOOTER)[0]);
-      assert.doesNotMatch(html, /vsl-frame|vidalytics|data-application-form|<iframe|data-cta=/i);
       assert.doesNotMatch(html, /someone(@|%40)example\.com/);
       assert.doesNotMatch(text(html), /[[\]]/);
       assert.doesNotMatch(html, /—/);
-      assert.doesNotMatch(JSON.stringify(CONFIRMED), /—/);
+      const strings = [];
+      JSON.stringify(CONFIRMED, (_k, v) => (typeof v === "string" && strings.push(v), v));
+      for (const str of strings) assert.doesNotMatch(str, /[—[\]$%]/, str);
+      assert.doesNotMatch(text(html.replace(FOOTER, "")), /[$%]/);
       assert.match(html, NOINDEX);
+    });
+    it("tracking: the query is stripped before any tag loads, then PageView, ViewContent, Schedule as <lead_id>-Schedule, confirmed_view; never a Lead", () => {
+      const src = readFileSync(new URL("../components/cream/ConfirmedTracking.tsx", import.meta.url), "utf8");
+      const body = src.slice(src.indexOf("useEffect(() => {"));
+      const at = (s) => { const i = body.indexOf(s); assert.ok(i >= 0, s); return i; };
+      assert.ok(at("replaceState") < at("initPixels()"), "the query is stripped before any tag loads");
+      assert.ok(at("initPixels()") < at("once(EVENTS.pageView)") && at("once(EVENTS.pageView)") < at("once(EVENTS.viewContent") && at("once(EVENTS.viewContent") < at("EVENTS.schedule,") && at("EVENTS.schedule,") < at("EVENTS.confirmedView,"));
+      assert.ok(body.includes("{ eventId: `${leadId}-${EVENTS.schedule}` }"));
+      assert.ok(body.includes(`content_name: "confirmed"`));
+      assert.doesNotMatch(body, /EVENTS\.(lead|qualifiedLead)\b/);
+      const page = readFileSync(new URL("../app/confirmed/page.tsx", import.meta.url), "utf8");
+      assert.match(page, /<ConfirmedTracking embedTitle=\{seat\.embedTitle\} \/>/);
+      assert.match(page, /<VideoPlayer video="confirmed" tracked=\{false\} \/>/, "the header video never fires vsl_play / vsl_watch_*");
     });
     it("/demo/confirmed serves the same page in place (a rewrite, not a redirect, not a copy)", async () => {
       const r = await fetch(`http://localhost:${PORT}/demo/confirmed`, { redirect: "manual" });
       assert.equal(r.status, 200);
       const alias = (await r.text()).replaceAll("<!-- -->", "");
+      assert.equal(alias.match(/<main[\s\S]*?<\/main>/)[0], main);
       assert.ok(alias.includes(`<h1 class="d-h1">Your call is booked.</h1>`));
       assert.match(alias, /<link rel="canonical" href="[^"]*\/confirmed"/);
       assert.equal(existsSync(new URL("../app/demo", import.meta.url)), false, "no app/demo directory");
@@ -743,7 +812,6 @@ describe("routes (production build)", () => {
       assert.equal((sec.match(/<li>/g) ?? []).length, 2);
       has(sec, "Keep your phone on, and pick up if an Arizona number you don't recognize calls.");
       assert.ok(sec.includes(`<li>Skipped ahead in the training? <a href="/#step1">Watch it again</a>.</li>`));
-      assert.equal(THANKYOU.wait.phoneOn, CONFIRMED.before.phoneOn);
     });
     it("the same footer as /, no form, no video, no CTA, the query's personal data is not echoed, no bracket, no em dash, no $ or %, noindex", async () => {
       const home = (await get("/")).html.replaceAll("<!-- -->", "");

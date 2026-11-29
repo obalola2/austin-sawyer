@@ -2,9 +2,12 @@
 
 // Vidalytics player, the only source of vsl_play and vsl_watch_*.
 //
-// `video` picks the embed. There is one: "vsl" (Step 1 on /, from
-// NEXT_PUBLIC_VIDALYTICS_ID + _ACCOUNT_ID). `tracked={false}` mounts the
-// embed with NO listeners, for a page that must stay PageView only.
+// `video` picks the embed: "vsl" (Step 1 on /, from
+// NEXT_PUBLIC_VIDALYTICS_ID + _ACCOUNT_ID) or "confirmed" (the pre-call video
+// in the header of /confirmed, from NEXT_PUBLIC_VIDALYTICS_CONFIRMED_ID; that
+// page renders the player only when the ids are set). `tracked={false}`
+// mounts the embed with NO listeners, for a page that must not fire vsl_play
+// or vsl_watch_*.
 //
 // Progress is measured from CAPTURE-PHASE W3C media events on the container
 // (play / timeupdate / ended): media events don't bubble but they do capture,
@@ -19,6 +22,7 @@ import { VSL_FRAME_ID } from "./Analytics";
 
 const EMBEDS = {
   vsl: { embedId: VENDORS.vidalyticsEmbedId, accountId: VENDORS.vidalyticsAccountId },
+  confirmed: { embedId: VENDORS.vidalyticsConfirmedEmbedId, accountId: VENDORS.vidalyticsConfirmedAccountId },
 } as const;
 
 export default function VideoPlayer({

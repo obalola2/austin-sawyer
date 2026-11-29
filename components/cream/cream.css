@@ -1392,84 +1392,6 @@ body:has(.demo) {
 .d-confirm > .d-wrap > section + section {
   margin-top: 48px;
 }
-/* The three-step strip (/confirmed): flush under the header band, gold
-   numerals, serif headings. Stacked on phones, three columns from 768px. */
-.d-confirm:has(> .d-strip) {
-  padding-top: 0;
-}
-.d-strip {
-  border-bottom: 1px solid var(--d-line);
-  background: var(--d-panel);
-}
-.d-strip ol {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.d-strip li {
-  padding-block: 22px;
-}
-.d-strip li + li {
-  border-top: 1px solid var(--d-line);
-}
-.d-strip-number {
-  display: block;
-  font-family: var(--d-serif);
-  font-weight: 600;
-  font-size: 1.5rem;
-  line-height: 1;
-  color: var(--d-gold);
-}
-.d-confirm .d-strip h2 {
-  margin-top: 10px;
-  font-size: 1.125rem;
-}
-.d-strip h2 a {
-  color: var(--d-green);
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
-}
-.d-strip p {
-  margin-top: 6px;
-  font-size: 13.5px;
-  line-height: 1.6;
-  color: #3f453f;
-}
-@media (min-width: 768px) {
-  .d-strip ol {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .d-strip li {
-    padding: 30px 28px 32px;
-  }
-  .d-strip li:first-child {
-    padding-left: 0;
-  }
-  .d-strip li:last-child {
-    padding-right: 0;
-  }
-  .d-strip li + li {
-    border-top: 0;
-    border-left: 1px solid var(--d-line);
-  }
-}
-.d-confirm-body {
-  padding-top: 44px;
-}
-/* The one line above the footer. */
-.d-confirm-closing {
-  margin-top: 56px;
-  padding-top: 28px;
-  border-top: 1px solid var(--d-line);
-  font-family: var(--d-serif);
-  font-style: italic;
-  font-size: 1.1875rem;
-  line-height: 1.45;
-  color: var(--d-green);
-}
 .d-confirm h2 {
   font-family: var(--d-serif);
   font-weight: 600;
@@ -1552,9 +1474,6 @@ body:has(.demo) {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.d-confirm .d-factsheet {
-  margin-top: 0;
-}
 .d-invite {
   padding: 22px 22px 24px;
   border: 1px solid var(--d-line);
@@ -1562,32 +1481,105 @@ body:has(.demo) {
   border-radius: var(--d-radius);
   background: var(--d-panel);
 }
-.d-invite p,
-.d-confirm-intro {
+.d-invite p {
   margin-top: 8px;
   max-width: 36rem;
   font-size: 14px;
   line-height: 1.6;
   color: #3f453f;
 }
-.d-confirm-intro + .d-checklist {
-  margin-top: 8px;
-}
 /* iClosed's own call-details widget: its documented footprint, never wider than the column. */
 .d-call-details {
   width: 100%;
   max-width: 500px;
   height: 360px;
-}
-.d-confirm .d-faq {
-  margin-top: 20px;
-}
-@media (min-width: 900px) {
-  .d-confirm .d-faq {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+  margin-top: 28px;
 }
 
+/* ── /confirmed, the pre-call page (app/confirmed/page.tsx) ───────────────
+   The header band above plus the home page's own sections, cards, lists and
+   closing band. Only what is new to this page is styled here. */
+.d-prep-head {
+  padding-bottom: 48px;
+}
+/* The pre-call video: present only when its Vidalytics ids are set. */
+.d-prep-video {
+  max-width: 800px;
+  margin-top: 28px;
+}
+.d-prep-callout {
+  max-width: 34rem;
+  margin-top: 28px;
+  padding: 14px 18px;
+  border: 1px solid rgba(246, 243, 236, 0.14);
+  border-left: 2px solid var(--d-gold-soft);
+  border-radius: var(--d-radius);
+  background: rgba(246, 243, 236, 0.04);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--d-on-green-muted);
+}
+@media (min-width: 768px) {
+  .d-prep-head {
+    padding-bottom: 64px;
+  }
+}
+/* A section whose label is its only heading. */
+.d-prep h2.d-label {
+  margin: 0;
+}
+.d-prep .d-label + .d-lede {
+  margin-top: 12px;
+}
+/* 01: the three steps. Gold serif numerals over serif headings. */
+.d-prep-steps {
+  margin-top: 24px;
+}
+.d-prep-number {
+  display: block;
+  margin-bottom: 12px;
+  font-family: var(--d-serif);
+  font-weight: 600;
+  font-size: 1.75rem;
+  line-height: 1;
+  color: var(--d-gold);
+}
+/* 03: the factsheet card sits under its section label. */
+.d-prep .d-factsheet {
+  margin-top: 20px;
+}
+.d-prep .d-factsheet h2 {
+  margin-top: 0;
+}
+/* 05: the team grid under the mentor block, in the same section. */
+.d-prep-team {
+  margin-top: 56px;
+  padding-top: 40px;
+  border-top: 1px solid var(--d-line);
+}
+@media (min-width: 1024px) {
+  .d-prep-team {
+    margin-top: 72px;
+    padding-top: 56px;
+  }
+}
+/* A label-only section: the FAQ grid follows the label directly. */
+.d-prep .d-label + .d-faq {
+  margin-top: 24px;
+}
+/* The guarantee block without the figure column. */
+.d-guarantee--plain {
+  grid-template-columns: minmax(0, 1fr);
+}
+/* The sign-off under the closing band's body. */
+.d-prep-signoff {
+  margin-top: 28px;
+  font-family: var(--d-serif);
+  font-style: italic;
+  font-size: 1.1875rem;
+  line-height: 1.45;
+  color: var(--d-gold-soft);
+}
 /* ── K. footer ──────────────────────────────────────────────────────────── */
 .d-footer {
   padding-block: 36px 44px;
@@ -1687,7 +1679,7 @@ body:has(.demo) {
   }
 }
 
-/* ── the factsheet card (/confirmed, only when FACTSHEET_PUBLIC is on) ──── */
+/* ── the factsheet card (/confirmed section 03, only when FACTSHEET_PUBLIC is on) */
 .d-factsheet {
   margin-top: 44px;
   padding: 26px 22px 24px;
@@ -1711,14 +1703,6 @@ body:has(.demo) {
 }
 .d-factsheet .d-btn {
   margin-top: 18px;
-}
-.d-factsheet .d-factsheet-disclaimer {
-  margin-top: 20px;
-  padding-top: 16px;
-  max-width: none;
-  border-top: 1px solid var(--d-line);
-  font-size: 11px;
-  line-height: 1.6;
 }
 @media (min-width: 768px) {
   .d-factsheet {
