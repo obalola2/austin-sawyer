@@ -23,6 +23,14 @@ export const SUPPORT_EMAIL = "support@quantfarmingteam.io";
 export const VENDORS = {
   metaPixelId: process.env.NEXT_PUBLIC_META_PIXEL_ID ?? "",
   ga4Id: process.env.NEXT_PUBLIC_GA4_ID ?? "",
+  /**
+   * Google Tag Manager container (GTM-…). Loaded next to the direct GA4 and
+   * Meta tags above, and it shares their dataLayer, so every track() event is
+   * visible to GTM triggers. RULE: no GA4 config tag and no Meta pixel tag
+   * inside the container. The page already fires both with event_ids; a copy
+   * in GTM would double every PageView and break the CAPI dedupe.
+   */
+  gtmId: process.env.NEXT_PUBLIC_GTM_ID ?? "",
   /** The application form, embedded INLINE in Step 2 on /. */
   typeformId: process.env.NEXT_PUBLIC_TYPEFORM_ID ?? "",
   /** The /bio form. A SEPARATE Typeform with the same 16 hidden fields. */

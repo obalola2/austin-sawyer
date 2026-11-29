@@ -72,6 +72,21 @@ function loadGtagScript(id: string): void {
   document.head.appendChild(s);
 }
 
+/**
+ * Google Tag Manager. The official snippet, minus the inline bootstrap: the
+ * dataLayer already exists (initGtag) and the gtm.start event is pushed here
+ * before the script loads, which is what the bootstrap does.
+ */
+function initGtm(containerId: string): void {
+  initGtag();
+  const w = window as unknown as { dataLayer: Record<string, unknown>[] };
+  w.dataLayer.push({ "gtm.start": Date.now(), event: "gtm.js" });
+  const s = document.createElement("script");
+  s.async = true;
+  s.src = `https://www.googletagmanager.com/gtm.js?id=${encodeURIComponent(containerId)}`;
+  document.head.appendChild(s);
+}
+
 function initGa4(ga4Id: string): void {
   initGtag();
   // send_page_view off. track() owns PageView so it carries an event_id and
@@ -126,6 +141,8 @@ export function initPixels(): void {
 
   if (VENDORS.ga4Id) initGa4(VENDORS.ga4Id);
   else if (DEBUG) console.warn("[ga4] NEXT_PUBLIC_GA4_ID unset, GA4 not loaded");
+
+  if (VENDORS.gtmId) initGtm(VENDORS.gtmId);
 
   if (VENDORS.googleAds.enabled && VENDORS.googleAds.id) initGoogleAds(VENDORS.googleAds.id);
   if (VENDORS.tiktok.enabled && VENDORS.tiktok.pixelId) initTikTok(VENDORS.tiktok.pixelId);

@@ -37,6 +37,7 @@ in `app/confirmed/page.tsx`).
 | `META_CAPI_TOKEN` | Events Manager → Settings → Conversions API | **server only** |
 | `META_TEST_EVENT_CODE` | Events Manager → Test Events | server, temporary |
 | `NEXT_PUBLIC_GA4_ID` | GA4 Admin → Data Streams (G-…) | public |
+| `NEXT_PUBLIC_GTM_ID` | Google Tag Manager container (GTM-…), optional. Shares the page's dataLayer, so every `track()` event is a GTM trigger. **Never** add a GA4 config tag or a Meta pixel tag inside it: the page fires both directly with event_ids and a copy would double-count and break CAPI dedupe. | public |
 | `NEXT_PUBLIC_ICLOSED_URL` | the iClosed event URL embedded in Step 2 on `/`; unset → "Applications open soon." in the form column | public |
 | `ICLOSED_WEBHOOK_TOKEN` | a long random string you choose; goes on the iClosed webhook URL as `?token=` (§6). Unset → the route answers 401 | **server only** |
 | `NEXT_PUBLIC_ICLOSED_CONFIRMATION_EMBED` | `true` → `/confirmed` shows iClosed's call-details widget instead of the plain "check your invite" card | public |
