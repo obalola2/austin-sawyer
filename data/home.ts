@@ -186,6 +186,8 @@ export const HOME = {
     ],
     /** Shown in the form column while the provider's env value is unset. */
     unsetNotice: "Applications open soon.",
+    /** Under the skeleton while iClosed's app loads inside the iframe. */
+    loadingNotice: "Loading the application. One moment.",
     /** "<consentLead> Terms and Privacy Policy." with both words linked. */
     consentLead: "By entering your information, you consent to your data being saved under our",
   },

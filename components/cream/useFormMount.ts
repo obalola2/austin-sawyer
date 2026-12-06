@@ -1,32 +1,17 @@
 "use client";
 
 // When to mount an application embed. Both providers freeze the hidden fields
-// into their iframe URL at mount, so the mount is held back until (a) the
-// card is near the viewport and (b) the Meta `_fbp` cookie exists or 2.5s
-// have passed. A first-time visitor has no `_fbp` until the pixel script has
-// run; mounting on first paint would send every such application to the
-// webhook without it.
+// into their iframe URL at mount. The attribution capture (lib/attribution,
+// run on first import) already minted `_fbp` when the pixel had not, so the
+// params are complete on first paint: mount as soon as the component is on
+// the page. The embed is the page's conversion element and its own app takes
+// the longest to load, so starting it early is the whole point.
 
 import { useEffect, type RefObject } from "react";
-import { VENDORS } from "@/config/tracking";
-
-const FBP_WAIT_MS = 2500;
-
-function whenFbpReady(): Promise<void> {
-  if (!VENDORS.metaPixelId) return Promise.resolve();
-  return new Promise((resolve) => {
-    const t0 = Date.now();
-    const check = () => {
-      if (document.cookie.includes("_fbp=") || Date.now() - t0 >= FBP_WAIT_MS) resolve();
-      else window.setTimeout(check, 100);
-    };
-    check();
-  });
-}
 
 /**
- * Calls `mount(el)` once, when the element is near the viewport and `_fbp` is
- * ready. `mount` may return a cleanup. `enabled: false` does nothing.
+ * Calls `mount(el)` once, right after hydration. `mount` may return a
+ * cleanup. `enabled: false` does nothing.
  */
 export function useFormMount(
   ref: RefObject<HTMLElement | null>,
@@ -36,25 +21,8 @@ export function useFormMount(
   useEffect(() => {
     const el = ref.current;
     if (!el || !enabled) return;
-
-    let cancelled = false;
-    let cleanup: (() => void) | void;
-
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (!entries.some((e) => e.isIntersecting)) return;
-        io.disconnect();
-        void whenFbpReady().then(() => {
-          if (!cancelled) cleanup = mount(el);
-        });
-      },
-      { rootMargin: "800px 0px" }
-    );
-    io.observe(el);
-
+    const cleanup = mount(el);
     return () => {
-      cancelled = true;
-      io.disconnect();
       cleanup?.();
     };
     // `mount` is defined inline by the caller and only reads module state.

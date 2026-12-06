@@ -189,7 +189,7 @@ export default async function HomePage() {
                     </ul>
                   </div>
                   <div className="d-apply-formcol">
-                    <ApplicationForm provider={APPLICATION_PROVIDER} unsetNotice={step2.unsetNotice} />
+                    <ApplicationForm provider={APPLICATION_PROVIDER} unsetNotice={step2.unsetNotice} loadingNotice={step2.loadingNotice} />
                     <p data-consent="" className="d-consent">
                       {`${step2.consentLead} `}
                       <Link href="/terms">Terms</Link>

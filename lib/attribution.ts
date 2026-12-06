@@ -171,8 +171,17 @@ function capture(search?: string): Attribution {
     attr.fbclid_at = Date.now();
   }
 
-  const fbp = readCookie("_fbp");
-  if (fbp) attr.fbp = fbp;
+  // `_fbp` is normally written by fbevents.js on first load. Minting it here,
+  // in Meta's own `fb.1.<ms>.<random>` format, means it exists BEFORE the pixel
+  // runs (the pixel adopts an existing cookie rather than overwriting it) and
+  // before the application embed freezes its params, so nothing has to wait
+  // for the pixel script, which ad blockers and Safari often delay or drop.
+  let fbp = readCookie("_fbp");
+  if (!fbp) {
+    fbp = `fb.1.${Date.now()}.${Math.floor(Math.random() * 1e10)}`;
+    writeCookie("_fbp", fbp, 90, true);
+  }
+  attr.fbp = fbp;
 
   const fbcCookie = readCookie("_fbc");
   const cookieMatchesClick =

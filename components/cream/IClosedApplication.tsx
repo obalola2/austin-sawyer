@@ -5,18 +5,17 @@
 // node into an iframe, and watches the DOM for new ones.
 //
 // THE URL is NEXT_PUBLIC_ICLOSED_URL plus the 16 attribution params (empty
-// ones omitted). It is built in the browser, once the card is near the
-// viewport and the Meta `_fbp` cookie exists (useFormMount): the params are
-// frozen into the iframe URL. iClosed stores them and returns them in its
-// webhooks and on the /confirmed redirect. Until the URL exists the box shows
-// a skeleton of the same height, so nothing shifts.
+// ones omitted). It is built in the browser right after hydration
+// (useFormMount): the params are frozen into the iframe URL. iClosed stores
+// them and returns them in its webhooks and on the /confirmed redirect. Until
+// iClosed's app has rendered inside the iframe the box shows a skeleton with a
+// loading line, so the wait reads as loading, not as a blank card.
 //
-// cta_source is the first CTA clicked, else "direct". The widget usually
-// mounts before any click, so when the first CTA is clicked and the visitor
-// has NOT yet touched the widget, it is remounted (a new node, a new iframe)
-// with the updated URL. Once the iframe has had focus it is left alone:
-// remounting would throw away answers in progress. "Had focus" is the window
-// losing focus to the iframe (window blur with the iframe as activeElement).
+// cta_source is whatever the first CTA click was BEFORE the widget mounted,
+// else "direct". The widget is never remounted afterwards: a remount is a
+// fresh iframe and a second full load of iClosed's app, which on a phone is
+// exactly the moment the visitor arrives at the form. The per-click
+// `cta_click` events still carry the source to GA4 and Meta.
 //
 // NO browser Lead here: the widget tells the parent page nothing about a
 // submission. The Lead comes from iClosed's webhook
@@ -26,7 +25,6 @@ import { useEffect, useRef, useState } from "react";
 import Script from "next/script";
 import { APPLICATION_PARAM_KEYS, DEBUG, VENDORS } from "@/config/tracking";
 import { applicationEventId, buildHiddenFields } from "@/lib/application-params";
-import { onFirstCta } from "@/lib/cta-source";
 import { useFormMount } from "./useFormMount";
 
 const WIDGET_SRC = "https://app.iclosed.io/assets/widget.js";
@@ -52,39 +50,41 @@ function buildUrl(base: string): string | null {
   return url.toString();
 }
 
-export default function IClosedApplication({ unsetNotice }: { unsetNotice: string }) {
+export default function IClosedApplication({ unsetNotice, loadingNotice }: { unsetNotice: string; loadingNotice: string }) {
   const box = useRef<HTMLDivElement>(null);
-  const touched = useRef(false);
   const base = VENDORS.iclosedUrl;
-  // `mount` counts remounts: a new key is a new DOM node, which widget.js picks up.
-  const [widget, setWidget] = useState<{ url: string; mount: number } | null>(null);
+  const [url, setUrl] = useState<string | null>(null);
+  // iClosed's widget.js swaps the node for an iframe; `loaded` flips on that
+  // iframe's load event, which is when the skeleton under it can go.
+  const [loaded, setLoaded] = useState(false);
 
   useFormMount(box, base !== "", () => {
-    const url = buildUrl(base);
-    if (url) setWidget({ url, mount: 0 });
+    const u = buildUrl(base);
+    if (u) setUrl(u);
   });
 
   useEffect(() => {
-    if (!base) return;
-    const onBlur = () => {
-      const active = document.activeElement;
-      if (active instanceof HTMLIFrameElement && box.current?.contains(active)) touched.current = true;
+    const el = box.current;
+    if (!el || !url) return;
+    let iframe: HTMLIFrameElement | null = null;
+    const onLoad = () => setLoaded(true);
+    const attach = () => {
+      const f = el.querySelector("iframe");
+      if (!f || f === iframe) return;
+      iframe = f;
+      f.addEventListener("load", onLoad, { once: true });
     };
-    window.addEventListener("blur", onBlur);
-    const off = onFirstCta(() => {
-      if (touched.current) return;
-      // Not mounted yet: the first build will already carry the source.
-      setWidget((w) => {
-        if (!w) return w;
-        const url = buildUrl(base);
-        return url ? { url, mount: w.mount + 1 } : w;
-      });
-    });
+    attach();
+    const mo = new MutationObserver(attach);
+    mo.observe(el, { childList: true, subtree: true });
+    // Belt and braces: never leave the loading line up for more than 15s.
+    const t = window.setTimeout(onLoad, 15000);
     return () => {
-      window.removeEventListener("blur", onBlur);
-      off();
+      mo.disconnect();
+      window.clearTimeout(t);
+      iframe?.removeEventListener("load", onLoad);
     };
-  }, [base]);
+  }, [url]);
 
   if (!base) {
     return (
@@ -95,12 +95,22 @@ export default function IClosedApplication({ unsetNotice }: { unsetNotice: strin
   }
 
   return (
-    <div ref={box} className="d-form d-form--iclosed" data-application-form="iclosed" data-mounts={widget ? widget.mount + 1 : 0}>
-      {widget ? (
-        <div key={widget.mount} className="iclosed-widget" data-url={widget.url} title="QuantFarming application" />
-      ) : (
-        <div className="d-form-skeleton" aria-hidden="true" />
-      )}
+    <div
+      ref={box}
+      className="d-form d-form--iclosed"
+      data-application-form="iclosed"
+      data-mounts={url ? 1 : 0}
+      data-loaded={loaded ? "true" : "false"}
+    >
+      {url ? <div className="iclosed-widget" data-url={url} title="QuantFarming application" /> : null}
+      {!loaded ? (
+        <div className="d-form-skeleton" aria-live="polite">
+          <span className="d-form-skeleton-bar" />
+          <span className="d-form-skeleton-bar d-form-skeleton-bar--short" />
+          <span className="d-form-skeleton-bar d-form-skeleton-bar--button" />
+          <p>{loadingNotice}</p>
+        </div>
+      ) : null}
       <Script src={WIDGET_SRC} strategy="afterInteractive" />
     </div>
   );

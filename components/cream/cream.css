@@ -418,6 +418,7 @@ body:has(.demo) {
 /* iClosed: the widget sets its own height once its content has loaded, so
    the box only guarantees a floor. The skeleton holds the same floor. */
 .d-form--iclosed {
+  position: relative;
   height: auto;
   min-height: 640px;
   background: transparent;
@@ -427,10 +428,45 @@ body:has(.demo) {
   width: 100%;
   min-height: 640px;
 }
+/* The skeleton sits over the box until the iframe's load event, so the
+   iframe can start loading underneath it from the first paint. */
 .d-form-skeleton {
+  position: absolute;
+  inset: 0;
   height: 640px;
+  padding: 28px 24px;
   border-radius: var(--d-radius);
   background: var(--d-panel);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.d-form-skeleton-bar {
+  display: block;
+  height: 44px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, var(--d-line) 0%, var(--d-bg) 50%, var(--d-line) 100%);
+  background-size: 200% 100%;
+  animation: d-shimmer 1.4s ease-in-out infinite;
+}
+.d-form-skeleton-bar--short {
+  width: 60%;
+}
+.d-form-skeleton-bar--button {
+  margin-top: 6px;
+  background: color-mix(in srgb, var(--d-green) 18%, var(--d-bg));
+}
+.d-form-skeleton p {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--d-muted);
+}
+@keyframes d-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .d-form-skeleton-bar { animation: none; }
 }
 .d-form--unset {
   display: grid;

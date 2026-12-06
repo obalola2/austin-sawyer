@@ -13,12 +13,14 @@ const TypeformApplication = dynamic(() => import("./TypeformApplication"));
 export default function ApplicationForm({
   provider,
   unsetNotice,
+  loadingNotice,
 }: {
   provider: "typeform" | "iclosed";
   unsetNotice: string;
+  loadingNotice: string;
 }) {
   return provider === "iclosed" ? (
-    <IClosedApplication unsetNotice={unsetNotice} />
+    <IClosedApplication unsetNotice={unsetNotice} loadingNotice={loadingNotice} />
   ) : (
     <TypeformApplication unsetNotice={unsetNotice} />
   );

@@ -47,6 +47,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   const gtmId = process.env.NEXT_PUBLIC_GTM_ID ?? "";
   return (
     <html lang="en" className={`${jakarta.variable} ${inter.variable} h-full`}>
+      <head>
+        <link rel="preconnect" href="https://app.iclosed.io" crossOrigin="" />
+        <link rel="dns-prefetch" href="https://app.iclosed.io" />
+      </head>
       <body className="min-h-full flex flex-col">
         {gtmId ? (
           <noscript>
